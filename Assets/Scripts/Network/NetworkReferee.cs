@@ -11,7 +11,9 @@ public class NetworkReferee : NetworkBehaviour
 
     private NetworkManager nm;
 
-    private NetworkVariable<ulong> playerAClientId, playerBClientId;
+    private NetworkVariable<NetworkBehaviourReference> playerARef, playerBRef;
+
+    // private NetworkVariable<ulong> playerAClientId, playerBClientId;
     private NetworkPlayer playerA, playerB;
     private ulong playerAnoid => playerA.NetworkObjectId;
     private ulong playerBnoid => playerB.NetworkObjectId;
@@ -36,8 +38,8 @@ public class NetworkReferee : NetworkBehaviour
     private void Awake() {
         instance = this;
 
-        playerAClientId = new NetworkVariable<ulong>();
-        playerBClientId = new NetworkVariable<ulong>();
+        playerARef = new NetworkVariable<NetworkBehaviourReference>();
+        playerBRef = new NetworkVariable<NetworkBehaviourReference>();
 
         allPlayersConnected = new WaitUntil(() => playerA && playerB);
         untilBallDies = new WaitUntil(() => ballDied);
@@ -46,29 +48,39 @@ public class NetworkReferee : NetworkBehaviour
 
     public override void OnNetworkSpawn() {
         nm = NetworkManager.Singleton;
-        playerAClientId.OnValueChanged += UpdatePlayerA;
-        playerBClientId.OnValueChanged += UpdatePlayerB;
+        playerARef.OnValueChanged += UpdatePlayerA;
+        playerBRef.OnValueChanged += UpdatePlayerB;
 
         if (IsServer) {
+            Debug.Log("start coroutine");
             StartCoroutine(GameLoop());
         }
     }
 
     private IEnumerator GameLoop() {
         yield return allPlayersConnected;
+        Debug.Log("start game");
         playerAServes = Random.value < 0.5f;
         while (true) {
             Debug.Log($"{(playerAServes ? "Player A" : "Player B")} serves.");
             PutBallInPlay();
             NetworkPlayer startingPlayer = playerAServes ? playerA : playerB;
             ballInPlay.EnterServeStateRpc(startingPlayer.OwnerClientId);
+            yield return untilBallDies;
+            // check win condition
+            if (Mathf.Abs(scoreA - scoreB) >= 2 && (scoreA >= winScore || scoreB >= winScore)) break;
+            if (scoreA >= maxScore || scoreB >= maxScore) break;
+
+            yield return untilBallDespawns;
         }
     }
 
     private void PutBallInPlay() {
         if (!IsServer) return;
+        Debug.Log("instantiate ball");
         ballInPlay = Instantiate(ballPrefab, Vector3.up * 3f, Quaternion.identity);
-        ballInPlay.NetworkObject.Spawn();
+        Debug.Log("spawn ball");
+        ballInPlay.GetComponent<NetworkObject>().Spawn();
         ballDied = false;
         ballInPlay.BallDied += HandleBallDeath;
     }
@@ -108,33 +120,35 @@ public class NetworkReferee : NetworkBehaviour
 
     public bool GetNetworkPlayerByClientId(ulong clientId, out NetworkPlayer player) {
         player = null;
-        if (clientId == playerAClientId.Value) player = playerA;
-        if (clientId == playerBClientId.Value) player = playerB;
+        if (playerA && clientId == playerA.OwnerClientId) player = playerA;
+        if (playerB && clientId == playerB.OwnerClientId) player = playerB;
         return player;
     }
 
     #region Register Clients
 
-    private void UpdatePlayerA(ulong oldId, ulong newId) {
-        playerA = nm.SpawnManager.GetPlayerNetworkObject(newId).GetComponent<NetworkPlayer>();
+    private void UpdatePlayerA(NetworkBehaviourReference _, NetworkBehaviourReference newPlayerRef) {
+        newPlayerRef.TryGet(out playerA);
     }
 
-    private void UpdatePlayerB(ulong oldId, ulong newId) {
-        playerB = nm.SpawnManager.GetPlayerNetworkObject(newId).GetComponent<NetworkPlayer>();
-    }
-
-    [Rpc(SendTo.Server)]
-    public void RegisterPlayerARpc(ulong clientId) {
-        playerAClientId.Value = clientId;
-        AssertCorrectClientIds(clientId, playerA.OwnerClientId);
-        Debug.Log($"Registered Player A from client {playerAClientId.Value}");
+    private void UpdatePlayerB(NetworkBehaviourReference _, NetworkBehaviourReference newPlayerRef) {
+        newPlayerRef.TryGet(out playerB);
     }
 
     [Rpc(SendTo.Server)]
-    public void RegisterPlayerBRpc(ulong clientId) {
-        playerBClientId.Value = clientId;
-        AssertCorrectClientIds(clientId, playerB.OwnerClientId);
-        Debug.Log($"Registered Player B from client {playerBClientId.Value}");
+    public void RegisterPlayerARpc(NetworkBehaviourReference playerRef) {
+        playerARef.Value = playerRef;
+        playerRef.TryGet(out NetworkPlayer player);
+        AssertCorrectClientIds(player.OwnerClientId, playerA.OwnerClientId);
+        Debug.Log($"Registered Player A from client {playerA.OwnerClientId}");
+    }
+
+    [Rpc(SendTo.Server)]
+    public void RegisterPlayerBRpc(NetworkBehaviourReference playerRef) {
+        playerBRef.Value = playerRef;
+        playerRef.TryGet(out NetworkPlayer player);
+        AssertCorrectClientIds(player.OwnerClientId, playerB.OwnerClientId);
+        Debug.Log($"Registered Player B from client {playerB.OwnerClientId}");
     }
 
     private void AssertCorrectClientIds(ulong id1, ulong id2) {

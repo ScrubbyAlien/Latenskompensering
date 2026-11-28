@@ -41,17 +41,13 @@ public class NetworkBall : NetworkBehaviour
         }
     }
 
-    private void Start() {
-        referee = NetworkReferee.instance;
-    }
-
     private void Update() {
         if (IsServer) { // update position on server
             if (beingServed) transform.position = servingPlayer.controller.ServePosition();
-            shadow.position = transform.position.XZ();
         }
 
         if (IsClient) { // update shadow only on client
+            shadow.position = transform.position.XZ();
             float t = Mathf.InverseLerp(minSizeHeight, maxSizeHeight, transform.position.y);
             float size = Mathf.Lerp(minSize, maxSize, t);
             shadow.localScale = new Vector3(size, shadowThickness, size);
@@ -88,7 +84,7 @@ public class NetworkBall : NetworkBehaviour
 
     [Rpc(SendTo.Everyone)]
     public void EnterServeStateRpc(ulong playerClientId) {
-        if (!referee.GetNetworkPlayerByClientId(playerClientId, out NetworkPlayer player)) return;
+        if (!NetworkReferee.instance.GetNetworkPlayerByClientId(playerClientId, out NetworkPlayer player)) return;
         beingServed = true;
         servingPlayer = player;
         player.controller.GetServe();

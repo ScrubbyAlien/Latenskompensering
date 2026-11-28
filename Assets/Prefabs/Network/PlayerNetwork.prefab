@@ -660,6 +660,14 @@ PrefabInstance:
       propertyPath: heldByPlayer
       value: 
       objectReference: {fileID: 8803470938856696354}
+    - target: {fileID: -45544058879718164, guid: 9cadf8b2884fafd40b6ee297a86dfafa, type: 3}
+      propertyPath: GlobalObjectIdHash
+      value: 2264940081
+      objectReference: {fileID: 0}
+    - target: {fileID: -45544058879718164, guid: 9cadf8b2884fafd40b6ee297a86dfafa, type: 3}
+      propertyPath: AlwaysReplicateAsRoot
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 1876609297428932638, guid: 9cadf8b2884fafd40b6ee297a86dfafa, type: 3}
       propertyPath: m_LocalPosition.x
       value: 0.619
@@ -708,8 +716,16 @@ PrefabInstance:
       propertyPath: m_Name
       value: Raquet
       objectReference: {fileID: 0}
+    - target: {fileID: 4902990767906568275, guid: 9cadf8b2884fafd40b6ee297a86dfafa, type: 3}
+      propertyPath: m_IsActive
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 3041767561658555605, guid: a46daba172df925468955626697b8859, type: 3}
+      propertyPath: heldByPlayer
+      value: 
+      objectReference: {fileID: 8823213815246812060}
     m_RemovedComponents:
-    - {fileID: 2432076384467532787, guid: 9cadf8b2884fafd40b6ee297a86dfafa, type: 3}
+    - {fileID: 0}
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
     m_AddedComponents: []

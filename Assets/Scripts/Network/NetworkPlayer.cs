@@ -41,10 +41,7 @@ public class NetworkPlayer : NetworkBehaviour
             Camera.main.gameObject.SetActive(false);
             playerCamera.gameObject.SetActive(true);
 
-            if (NetworkReferee.instance && IsSpawned) {
-                if (OwnerClientId == 1) NetworkReferee.instance.RegisterPlayerARpc(OwnerClientId);
-                if (OwnerClientId == 2) NetworkReferee.instance.RegisterPlayerBRpc(OwnerClientId);
-            }
+            RegisterPlayerWithReferee();
         }
 
         if (IsClient) {
@@ -72,10 +69,14 @@ public class NetworkPlayer : NetworkBehaviour
             GetComponent<Rigidbody>().constraints =
                 RigidbodyConstraints.FreezePositionY | RigidbodyConstraints.FreezeRotation;
 
-            if (NetworkReferee.instance && IsSpawned) {
-                if (OwnerClientId == 1) NetworkReferee.instance.RegisterPlayerARpc(OwnerClientId);
-                if (OwnerClientId == 2) NetworkReferee.instance.RegisterPlayerBRpc(OwnerClientId);
-            }
+            RegisterPlayerWithReferee();
+        }
+    }
+
+    private void RegisterPlayerWithReferee() {
+        if (NetworkReferee.instance && IsSpawned) {
+            if (OwnerClientId == 1) NetworkReferee.instance.RegisterPlayerARpc(this);
+            if (OwnerClientId == 2) NetworkReferee.instance.RegisterPlayerBRpc(this);
         }
     }
 
