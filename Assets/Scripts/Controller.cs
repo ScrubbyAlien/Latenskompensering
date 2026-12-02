@@ -105,4 +105,20 @@ public class Controller : MonoBehaviour
     public void SetASide(bool isPlayerA) {
         isASidePlayer = isPlayerA;
     }
+
+    public void SetPosition(Vector3 position) {
+        body.Move(position, body.rotation);
+        body.PublishTransform();
+    }
+
+    public void SetYRotation(float y) {
+        body.rotation = Quaternion.Euler(0, y, 0);
+        body.PublishTransform();
+    }
+
+    public void SetYPosition(float y) {
+        Vector3 current = body.position;
+        body.position = new Vector3(current.x, y, current.z);
+        body.PublishTransform();
+    }
 }

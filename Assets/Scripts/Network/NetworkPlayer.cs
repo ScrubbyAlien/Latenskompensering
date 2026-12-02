@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using Unity.Netcode;
 using Unity.Netcode.Components;
 using UnityEngine;
@@ -24,8 +25,28 @@ public class NetworkPlayer : NetworkBehaviour
     private InputAction swing;
 
     private void Awake() {
-        // if (!IsOwner) return;
         controller = GetComponent<Controller>();
+    }
+
+    private void Start() {
+        if (IsOwner) {
+            RegisterPlayerWithReferee();
+            PairAllPlayersRpc((int)OwnerClientId);
+        }
+    }
+    
+    private void Update() {
+        controller.SetYPosition(1);
+
+        if (IsClient) {
+            Vector2 input = move.ReadValue<Vector2>();
+            if (OwnerClientId == 1) input *= -1; // adjust for rotation of camera
+            Move(input);
+        }
+
+        if (IsServer) {
+            SyncPositionRpc(NetworkObjectId, transform.position);
+        }
     }
 
     public override void OnNetworkSpawn() {
@@ -33,44 +54,36 @@ public class NetworkPlayer : NetworkBehaviour
         GetComponent<MeshRenderer>().sharedMaterial = courtInfo.GetSideColor(OwnerClientId - 1);
         controller.SetASide(OwnerClientId == 1);
 
+        SetInitialPosition();
+
         if (IsOwner) {
-            SetInitialPosition();
             playerCamera.transform.parent = null;
             courtInfo.SetCameraPosition(OwnerClientId, playerCamera);
             // ReSharper disable once Unity.PerformanceCriticalCodeCameraMain
             Camera.main.gameObject.SetActive(false);
             playerCamera.gameObject.SetActive(true);
-
-            RegisterPlayerWithReferee();
         }
 
         if (IsClient) {
+            Rigidbody rigidbody = GetComponent<Rigidbody>();
+            rigidbody.isKinematic = true;
+
             playerInput.enabled = true;
             move = playerInput.actions.FindAction("Move");
             dash = playerInput.actions.FindAction("Dash");
             swing = playerInput.actions.FindAction("Swing");
 
-            move.performed += MoveCallHandle;
-            move.canceled += MoveCallHandle;
             dash.performed += DashCallHandle;
             swing.performed += SwingCallHandle;
 
-            if (OwnerClientId == 1) {
-                playerInput.SwitchCurrentControlScheme(Keyboard.current, Mouse.current);
-            }
-            else if (OwnerClientId == 2) {
-                playerInput.SwitchCurrentControlScheme(Gamepad.current);
-            }
+            NetworkReferee.instance.RegisterClientInputRpc(NetworkManager.LocalClientId, NetworkObjectId);
         }
     }
 
-    private void Start() {
-        if (IsOwner) {
-            GetComponent<Rigidbody>().constraints =
-                RigidbodyConstraints.FreezePositionY | RigidbodyConstraints.FreezeRotation;
-
-            RegisterPlayerWithReferee();
-        }
+    [Rpc(SendTo.ClientsAndHost)]
+    private void PairAllPlayersRpc(int numPlayers) {
+        PlayerInput.GetPlayerByIndex(0).SwitchCurrentControlScheme(Keyboard.current, Mouse.current);
+        if (numPlayers > 1) PlayerInput.GetPlayerByIndex(1).SwitchCurrentControlScheme(Gamepad.current);
     }
 
     private void RegisterPlayerWithReferee() {
@@ -80,24 +93,34 @@ public class NetworkPlayer : NetworkBehaviour
         }
     }
 
-    private void MoveCallHandle(InputAction.CallbackContext context) {
-        Vector2 input = context.ReadValue<Vector2>();
-        if (OwnerClientId == 1) input *= -1; // adjust for rotation of camera
-        Move(input);
-    }
+    #region Move
 
     private void Move(Vector2 input) {
-        if (IsClient) {
-            MoveControllerClientRpc(input, /* NetworkManager.Singleton.LocalClientId,*/ NetworkObjectId);
+        MoveControllerRpc(input, NetworkManager.LocalClientId, NetworkObjectId);
+    }
+
+    [Rpc(SendTo.Server)]
+    public void MoveControllerRpc(  Vector2 moveInput, ulong clientId, ulong noid) {
+        NetworkReferee referee = NetworkReferee.instance;
+        referee.UpdateClientInputRpc(clientId, noid, moveInput);
+
+        if (NetworkObjectId == noid) {
+            Vector2 input = referee.AdjudicateInput(clientId, noid);
+            controller.Move(input);
+            MoveControllerSyncRpc(input, noid);
         }
     }
 
     [Rpc(SendTo.ClientsAndHost)]
-    public void MoveControllerClientRpc(Vector2 moveInput, ulong noid) {
+    private void MoveControllerSyncRpc(Vector2 moveInput, ulong noid) {
         if (NetworkObjectId == noid) {
             controller.Move(moveInput);
         }
     }
+
+    #endregion
+
+    #region Dash
 
     private void DashCallHandle(InputAction.CallbackContext context) {
         Dash();
@@ -105,16 +128,20 @@ public class NetworkPlayer : NetworkBehaviour
 
     private void Dash() {
         if (IsClient) {
-            DashClientRpc(NetworkObjectId);
+            DashRpc(NetworkObjectId);
         }
     }
 
-    [Rpc(SendTo.ClientsAndHost)]
-    public void DashClientRpc(ulong noid) {
+    [Rpc(SendTo.Server)]
+    public void DashRpc(ulong noid) {
         if (NetworkObjectId == noid) {
             controller.Dash();
         }
     }
+
+    #endregion
+
+    #region Swing
 
     private void SwingCallHandle(InputAction.CallbackContext context) {
         Swing();
@@ -122,26 +149,45 @@ public class NetworkPlayer : NetworkBehaviour
 
     private void Swing() {
         if (IsClient) {
-            SwingClientRpc(NetworkObjectId);
+            SwingRpc(NetworkObjectId);
         }
     }
 
-    [Rpc(SendTo.ClientsAndHost)]
-    public void SwingClientRpc(ulong noid) {
+    [Rpc(SendTo.Server)]
+    public void SwingRpc(ulong noid) {
         if (NetworkObjectId == noid) {
             controller.Swing();
         }
     }
 
+    #endregion
+
+    #region Position
+
     private void SetInitialPosition() {
-        if (OwnerClientId == 1) transform.eulerAngles = new Vector3(0f, 180f, 0f);
-        transform.position = courtInfo.GetSideStartPosition(OwnerClientId);
+        if (OwnerClientId == 1) {
+            controller.SetYRotation(180f);
+            Debug.Log("rotate client 1");
+        }
+        if (IsServer) {
+            SetPositionRpc(NetworkObjectId, courtInfo.GetSideStartPosition(OwnerClientId));
+        }
+    }
+
+    [Rpc(SendTo.Server)]
+    public void SetPositionRpc(ulong noid, Vector3 position) {
+        if (NetworkObjectId == noid) {
+            controller.SetPosition(position);
+            SyncPositionRpc(noid, transform.position);
+        }
     }
 
     [Rpc(SendTo.ClientsAndHost)]
-    public void SetPositionRpc(ulong noid, Vector3 position) {
+    private void SyncPositionRpc(ulong noid, Vector3 position) {
         if (NetworkObjectId == noid) {
-            transform.position = position;
+            controller.SetPosition(position);
         }
     }
+
+    #endregion
 }

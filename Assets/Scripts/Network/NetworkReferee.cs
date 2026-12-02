@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using NaughtyAttributes;
 using Unity.Netcode;
 using UnityEngine;
@@ -35,15 +36,17 @@ public class NetworkReferee : NetworkBehaviour
     private WaitUntil untilBallDies;
     private WaitUntil untilBallDespawns;
 
+    private Dictionary<(ulong client, ulong noid), Vector2> clientInputs;
+
     private void Awake() {
         instance = this;
 
-        playerARef = new NetworkVariable<NetworkBehaviourReference>();
-        playerBRef = new NetworkVariable<NetworkBehaviourReference>();
+        playerARef = new();
+        playerBRef = new();
 
-        allPlayersConnected = new WaitUntil(() => playerA && playerB);
-        untilBallDies = new WaitUntil(() => ballDied);
-        untilBallDespawns = new WaitUntil(() => !ballInPlay);
+        allPlayersConnected = new (() => playerA && playerB);
+        untilBallDies = new (() => ballDied);
+        untilBallDespawns = new (() => !ballInPlay);
     }
 
     public override void OnNetworkSpawn() {
@@ -52,6 +55,7 @@ public class NetworkReferee : NetworkBehaviour
         playerBRef.OnValueChanged += UpdatePlayerB;
 
         if (IsServer) {
+            clientInputs = new();
             Debug.Log("start coroutine");
             StartCoroutine(GameLoop());
         }
@@ -114,8 +118,9 @@ public class NetworkReferee : NetworkBehaviour
     }
 
     private void ResetPlayer(NetworkPlayer player) {
-        if (!IsServer || !player) return;
-        player.SetPositionRpc(player.NetworkObjectId, courtInfo.GetSideStartPosition(player.OwnerClientId));
+        if (IsServer && player) {
+            player.SetPositionRpc(player.NetworkObjectId, courtInfo.GetSideStartPosition(player.OwnerClientId));
+        }
     }
 
     public bool GetNetworkPlayerByClientId(ulong clientId, out NetworkPlayer player) {
@@ -123,6 +128,33 @@ public class NetworkReferee : NetworkBehaviour
         if (playerA && clientId == playerA.OwnerClientId) player = playerA;
         if (playerB && clientId == playerB.OwnerClientId) player = playerB;
         return player;
+    }
+
+    [Rpc(SendTo.Server)]
+    public void RegisterClientInputRpc(ulong clientId, ulong noid) {
+        // Debug.Log($"{clientId} {noid}");
+        clientInputs.Add((clientId, noid), Vector2.zero);
+    }
+
+    public Vector2 GetClientInput(ulong clientId, ulong noid) {
+        if (!IsServer) return Vector2.zero;
+        return clientInputs[(clientId, noid)];
+    }
+
+    [Rpc(SendTo.Server)]
+    public void UpdateClientInputRpc(ulong clientId, ulong noid, Vector2 input) {
+        clientInputs[(clientId, noid)] = input;
+    }
+
+    public Vector2 AdjudicateInput(ulong clientId, ulong noid) {
+        if (!IsServer) return Vector2.zero;
+        Vector2 client1Input = GetClientInput(1, noid);
+        Vector2 client2Input = Vector2.zero;
+        if (clientInputs.Count == 4) client2Input = GetClientInput(2, noid);
+        Vector2 input = Vector2.zero;
+        if (client1Input != Vector2.zero) input = client1Input;
+        if (client2Input != Vector2.zero) input = client2Input;
+        return input;
     }
 
     #region Register Clients
