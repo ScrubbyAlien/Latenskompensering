@@ -5,6 +5,7 @@ using UnityEngine;
 public class Controller : MonoBehaviour
 {
     public event Action OnGetServe;
+    public event Action EndOfFixedUpdate;
 
     private Rigidbody body;
 
@@ -78,6 +79,8 @@ public class Controller : MonoBehaviour
             Vector3 correction = backwards * (speed - max);
             body.AddForce(correction, ForceMode.VelocityChange);
         }
+
+        EndOfFixedUpdate?.Invoke();
     }
 
     public void Move(Vector2 inputMoveVector) {
@@ -118,7 +121,7 @@ public class Controller : MonoBehaviour
 
     public void SetYPosition(float y) {
         Vector3 current = body.position;
-        body.position = new Vector3(current.x, y, current.z);
+        body.position = new (current.x, y, current.z);
         body.PublishTransform();
     }
 }

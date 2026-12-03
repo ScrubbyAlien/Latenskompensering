@@ -29,7 +29,7 @@ public class NetworkRaquet : NetworkBehaviour
             Vector3 intersection = courtInfo.NetIntersection(destination, ball.transform.position);
             float height = courtInfo.GetHeightFromAngle(transform.rotation.eulerAngles.x);
 
-            ball.LaunchToPositionRpc(destination, intersection, height);
+            ball.LaunchToPosition(destination, intersection, height);
         }
     }
 }

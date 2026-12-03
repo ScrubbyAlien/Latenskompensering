@@ -1,6 +1,7 @@
 using System;
 using NUnit.Framework;
 using Unity.Netcode;
+using Unity.Netcode.Components;
 using UnityEngine;
 
 public class NetworkBall : NetworkBehaviour
@@ -30,9 +31,16 @@ public class NetworkBall : NetworkBehaviour
     public bool beingServed { get; private set; }
     public NetworkPlayer servingPlayer { get; private set; }
 
+    [SerializeField]
+    private bool anticipate;
+    private AnticipatedNetworkTransform anticipatedTransform;
+
     private void Awake() {
         body = GetComponent<Rigidbody>();
         shadowThickness = shadow.transform.localScale.y;
+        if (anticipate) {
+            anticipatedTransform = GetComponent<AnticipatedNetworkTransform>();
+        }
     }
 
     public override void OnNetworkSpawn() {
@@ -42,15 +50,11 @@ public class NetworkBall : NetworkBehaviour
     }
 
     private void Update() {
-        if (IsServer) { // update position on server
-            if (beingServed) transform.position = servingPlayer.controller.ServePosition();
-        }
-
         if (IsClient) { // update shadow only on client
             shadow.position = transform.position.XZ();
             float t = Mathf.InverseLerp(minSizeHeight, maxSizeHeight, transform.position.y);
             float size = Mathf.Lerp(minSize, maxSize, t);
-            shadow.localScale = new Vector3(size, shadowThickness, size);
+            shadow.localScale = new (size, shadowThickness, size);
         }
 
         if (IsServer) {
@@ -62,6 +66,35 @@ public class NetworkBall : NetworkBehaviour
                 BallDied?.Invoke(lastPlayerHit, false);
                 Die();
             }
+        }
+    }
+
+    private void FixedUpdate() {
+        if (beingServed) {
+            if (anticipate) {
+                anticipatedTransform.AnticipateMove(servingPlayer.controller.ServePosition());
+            }
+            else if (IsServer) transform.position = servingPlayer.controller.ServePosition();
+        }
+        else {
+            if (IsServer) {
+                // Debug.Log($"{body.position} {body.linearVelocity}");
+                body.PublishTransform();
+            }
+            // if (anticipate) {
+            //     Vector3 anticipatedPosition = body.position + body.linearVelocity * Time.fixedDeltaTime;
+            //     anticipatedTransform.AnticipateMove(anticipatedPosition);
+            // }
+        }
+    }
+
+    public override void OnReanticipate(double lastRoundTripTime) {
+        if (beingServed) {
+            AnticipatedNetworkTransform.TransformState previousState = anticipatedTransform.PreviousAnticipatedState;
+            if (anticipatedTransform.ShouldReanticipate) {
+                anticipatedTransform.AnticipateMove(servingPlayer.controller.ServePosition());
+            }
+            anticipatedTransform.Smooth(previousState, anticipatedTransform.AnticipatedState, 0.2f);
         }
     }
 
@@ -83,11 +116,10 @@ public class NetworkBall : NetworkBehaviour
     }
 
     [Rpc(SendTo.Everyone)]
-    public void EnterServeStateRpc(ulong playerClientId) {
-        if (!NetworkReferee.instance.GetNetworkPlayerByClientId(playerClientId, out NetworkPlayer player)) return;
+    public void EnterServeStateRpc(NetworkBehaviourReference player) {
         beingServed = true;
-        servingPlayer = player;
-        player.controller.GetServe();
+        servingPlayer = (NetworkPlayer)player;
+        servingPlayer.controller.GetServe();
         if (IsServer) {
             body.isKinematic = true;
         }
@@ -102,8 +134,7 @@ public class NetworkBall : NetworkBehaviour
         }
     }
 
-    [Rpc(SendTo.Server)]
-    public void LaunchToPositionRpc(Vector3 destination, Vector3 netIntersection, float height) {
+    public void LaunchToPosition(Vector3 destination, Vector3 netIntersection, float height) {
         if (dead) return;
         Vector3 difference = destination.XZ() - transform.position.XZ();
         Vector3 netDifference = netIntersection.XZ() - transform.position.XZ();
@@ -123,11 +154,14 @@ public class NetworkBall : NetworkBehaviour
 
         Vector3 velocityHorizontal = difference / (2 * time);
         Vector3 velocityVertical = new (0, yVel, 0);
-        SetVelocity(velocityHorizontal + velocityVertical);
+        Vector3 velocity = velocityVertical + velocityHorizontal;
+        if (IsServer) {
+            SetVelocity(velocity);
+        }
     }
 
+    // [Rpc(SendTo.Server)]
     public void SetVelocity(Vector3 velocity) {
-        if (!IsServer) return;
         velocity = Vector3.ClampMagnitude(velocity, maxSpeed);
         body.linearVelocity = velocity;
     }

@@ -77,7 +77,7 @@ public class NetworkReferee : NetworkBehaviour
             Debug.Log($"{(playerAServes ? "Player A" : "Player B")} serves.");
             PutBallInPlay();
             NetworkPlayer startingPlayer = playerAServes ? playerA : playerB;
-            ballInPlay.EnterServeStateRpc(startingPlayer.OwnerClientId);
+            ballInPlay.EnterServeStateRpc(startingPlayer);
             yield return untilBallDies;
             // check win condition
             if (Mathf.Abs(scoreA.Value - scoreB.Value) >= 2 &&

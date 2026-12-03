@@ -686,7 +686,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7000527074186728808, guid: 47334db3d68e2c94186fdc61403f4085, type: 3}
       propertyPath: m_Name
-      value: PingDisplay
+      value: CanvasNetwork
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
