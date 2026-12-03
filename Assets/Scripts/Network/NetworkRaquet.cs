@@ -11,7 +11,7 @@ public class NetworkRaquet : NetworkBehaviour
     private CourtInfo courtInfo;
 
     private void OnTriggerEnter(Collider other) {
-        if (!IsServer) return;
+        // if (!IsServer) return;
         if (other.TryGetComponent<NetworkBall>(out NetworkBall ball)) {
             if (ball.dead) return;
             ball.lastPlayerHit = heldByPlayer;

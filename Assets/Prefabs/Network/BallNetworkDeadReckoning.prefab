@@ -50,11 +50,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 1327323289203866165, guid: 1905ffd0b7a72d04cb6f223e7f9d0cca, type: 3}
       propertyPath: GlobalObjectIdHash
-      value: 3672720729
-      objectReference: {fileID: 0}
-    - target: {fileID: 2258167611799643260, guid: 1905ffd0b7a72d04cb6f223e7f9d0cca, type: 3}
-      propertyPath: UseRigidBodyForMotion
-      value: 0
+      value: 3279834586
       objectReference: {fileID: 0}
     - target: {fileID: 5970006631145356260, guid: 1905ffd0b7a72d04cb6f223e7f9d0cca, type: 3}
       propertyPath: anticipate
