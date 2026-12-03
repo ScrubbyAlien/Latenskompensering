@@ -42,10 +42,10 @@ public class NetworkPlayer : NetworkBehaviour
         if (IsOwner) {
             Vector2 input = move.ReadValue<Vector2>();
             if (OwnerClientId == 2) {
-                // convert gamepad data;
+                // convert gamepad data
+                // https://github.com/speps/XInputDotNet 
                 GamePadState state = GamePad.GetState(0);
                 input = new(state.ThumbSticks.Left.X, state.ThumbSticks.Left.Y);
-                Debug.Log(input);
             }
             if (OwnerClientId == 1) input *= -1; // adjust for rotation of camera
             Move(input, NetworkManager.LocalClientId, NetworkObjectId);

@@ -6,10 +6,13 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
+    path: Assets/Scenes/MainMenu.unity
+    guid: 4a32e18b849ea9e4a816e75071962379
+  - enabled: 1
     path: Assets/Scenes/NetworkGameControl.unity
     guid: 53607741b1625984880e791ba81042fc
   - enabled: 1
-    path: Assets/Scenes/NetworkGameDR.unity
-    guid: d41fde3d1c10b5f418c8468962a0c62d
+    path: Assets/Scenes/TrainingArea.unity
+    guid: 271bb6cf93b332841a40cc9e2d833a91
   m_configObjects:
     com.unity.input.settings: {fileID: 11400000, guid: fe5c2ba06d527f14d8b24c3dd05cd30a, type: 2}

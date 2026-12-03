@@ -19,7 +19,8 @@ public class NetworkReferee : NetworkBehaviour
     private NetworkPlayer playerA, playerB;
     private ulong playerAnoid => playerA.NetworkObjectId;
     private ulong playerBnoid => playerB.NetworkObjectId;
-    private int scoreA, scoreB;
+    [HideInInspector]
+    public NetworkVariable<int> scoreA, scoreB;
 
     [SerializeField]
     private CourtInfo courtInfo;
@@ -50,6 +51,9 @@ public class NetworkReferee : NetworkBehaviour
         untilBallDespawns = new (() => !ballInPlay);
 
         clientInputs = new();
+
+        scoreA = new(0);
+        scoreB = new(0);
     }
 
     public override void OnNetworkSpawn() {
@@ -76,8 +80,11 @@ public class NetworkReferee : NetworkBehaviour
             ballInPlay.EnterServeStateRpc(startingPlayer.OwnerClientId);
             yield return untilBallDies;
             // check win condition
-            if (Mathf.Abs(scoreA - scoreB) >= 2 && (scoreA >= winScore || scoreB >= winScore)) break;
-            if (scoreA >= maxScore || scoreB >= maxScore) break;
+            if (Mathf.Abs(scoreA.Value - scoreB.Value) >= 2 &&
+                (scoreA.Value >= winScore || scoreB.Value >= winScore)) {
+                break;
+            }
+            if (scoreA.Value >= maxScore || scoreB.Value >= maxScore) break;
 
             yield return untilBallDespawns;
         }
@@ -98,13 +105,13 @@ public class NetworkReferee : NetworkBehaviour
         ballInPlay.BallDied -= HandleBallDeath;
 
         if (lastPlayerHit == playerA && lastPlayerScored) {
-            scoreA++;
+            scoreA.Value++;
         }
         else if (lastPlayerHit == playerB && !lastPlayerScored) {
-            scoreA++;
+            scoreA.Value++;
         }
         else {
-            scoreB++;
+            scoreB.Value++;
             playerAServes = false;
             Debug.Log("Player B scored");
             return;
