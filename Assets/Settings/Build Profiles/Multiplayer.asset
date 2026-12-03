@@ -130,7 +130,7 @@ MonoBehaviour:
     - line: '|   xboxEnableKinectAutoTracking: 0'
     - line: '|   xboxEnableFitness: 0'
     - line: '|   visibleInBackground: 1'
-    - line: '|   allowFullscreenSwitch: 1'
+    - line: '|   allowFullscreenSwitch: 0'
     - line: '|   fullscreenMode: 3'
     - line: '|   xboxSpeechDB: 0'
     - line: '|   xboxEnableHeadOrientation: 0'
@@ -171,6 +171,8 @@ MonoBehaviour:
     - line: '|   preloadedAssets:'
     - line: '|   - {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b,
         type: 3}'
+    - line: '|   - {fileID: 11400000, guid: fe5c2ba06d527f14d8b24c3dd05cd30a, type:
+        2}'
     - line: '|   metroInputSource: 0'
     - line: '|   wsaTransparentSwapchain: 0'
     - line: '|   xboxOneDisableKinectGpuReservation: 1'

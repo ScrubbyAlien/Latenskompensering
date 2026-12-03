@@ -178,7 +178,6 @@ GameObject:
   m_Component:
   - component: {fileID: 5701976328035144592}
   - component: {fileID: 8580170188371015851}
-  - component: {fileID: 1982163779045554519}
   - component: {fileID: 8803470938856696354}
   - component: {fileID: 1098611928980035681}
   - component: {fileID: 5247590582728888652}
@@ -240,37 +239,6 @@ MonoBehaviour:
   AutoObjectParentSync: 1
   SyncOwnerTransformWhenParented: 1
   AllowOwnerToParent: 0
---- !u!114 &1982163779045554519
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 7804079976646616152}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: e8d0727d5ae3244e3b569694d3912374, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.Components.NetworkAnimator
-  ShowTopMostFoldoutHeaderGroup: 1
-  NetworkAnimatorExpanded: 0
-  AuthorityMode: 0
-  m_Animator: {fileID: 5358969254007768558}
-  TransitionStateInfoList:
-  - IsCrossFadeExit: 0
-    Layer: 0
-    OriginatingState: -601574123
-    DestinationState: -518604966
-    TransitionDuration: 0
-    TriggerNameHash: -518604966
-    TransitionIndex: 0
-  AnimatorParameterEntries:
-    ParameterEntries:
-    - name: swing
-      NameHash: -518604966
-      Synchronize: 1
-      ParameterType: 9
-  AnimatorParametersExpanded: 0
 --- !u!114 &8803470938856696354
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -284,6 +252,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::NetworkPlayer
   ShowTopMostFoldoutHeaderGroup: 1
+  useDeadReckoning: 0
+  minimumMagnitudeDifference: 0
   courtInfo: {fileID: 11400000, guid: 81df696b1b5922640beb77b278eee600, type: 2}
   playerCamera: {fileID: 4787633495347089969}
   playerInput: {fileID: 1811691441405857635}

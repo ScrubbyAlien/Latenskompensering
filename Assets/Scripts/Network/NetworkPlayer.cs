@@ -5,6 +5,7 @@ using Unity.Netcode;
 using Unity.Netcode.Components;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using XInputDotNetPure;
 
 [RequireComponent(typeof(Controller))]
 public class NetworkPlayer : NetworkBehaviour
@@ -34,17 +35,23 @@ public class NetworkPlayer : NetworkBehaviour
             PairAllPlayersRpc((int)OwnerClientId);
         }
     }
-    
+
     private void Update() {
         controller.SetYPosition(1);
 
-        if (IsClient) {
+        if (IsOwner) {
             Vector2 input = move.ReadValue<Vector2>();
+            if (OwnerClientId == 2) {
+                // convert gamepad data;
+                GamePadState state = GamePad.GetState(0);
+                input = new(state.ThumbSticks.Left.X, state.ThumbSticks.Left.Y);
+                Debug.Log(input);
+            }
             if (OwnerClientId == 1) input *= -1; // adjust for rotation of camera
-            Move(input);
+            Move(input, NetworkManager.LocalClientId, NetworkObjectId);
         }
 
-        if (IsServer) {
+        if (IsOwner) {
             SyncPositionRpc(NetworkObjectId, transform.position);
         }
     }
@@ -65,9 +72,6 @@ public class NetworkPlayer : NetworkBehaviour
         }
 
         if (IsClient) {
-            Rigidbody rigidbody = GetComponent<Rigidbody>();
-            rigidbody.isKinematic = true;
-
             playerInput.enabled = true;
             move = playerInput.actions.FindAction("Move");
             dash = playerInput.actions.FindAction("Dash");
@@ -83,7 +87,7 @@ public class NetworkPlayer : NetworkBehaviour
     [Rpc(SendTo.ClientsAndHost)]
     private void PairAllPlayersRpc(int numPlayers) {
         PlayerInput.GetPlayerByIndex(0).SwitchCurrentControlScheme(Keyboard.current, Mouse.current);
-        if (numPlayers > 1) PlayerInput.GetPlayerByIndex(1).SwitchCurrentControlScheme(Gamepad.current);
+        // if (numPlayers > 1) PlayerInput.GetPlayerByIndex(1).SwitchCurrentControlScheme(Gamepad.current);
     }
 
     private void RegisterPlayerWithReferee() {
@@ -95,28 +99,31 @@ public class NetworkPlayer : NetworkBehaviour
 
     #region Move
 
-    private void Move(Vector2 input) {
-        MoveControllerRpc(input, NetworkManager.LocalClientId, NetworkObjectId);
-    }
-
-    [Rpc(SendTo.Server)]
-    public void MoveControllerRpc(  Vector2 moveInput, ulong clientId, ulong noid) {
-        NetworkReferee referee = NetworkReferee.instance;
-        referee.UpdateClientInputRpc(clientId, noid, moveInput);
+    private void Move(Vector2 moveInput, ulong clientId, ulong noid) {
+        // NetworkReferee referee = NetworkReferee.instance;
+        // referee.UpdateClientInputRpc(clientId, noid, moveInput);
+        // Vector2 input = referee.AdjudicateInput(clientId, noid);
 
         if (NetworkObjectId == noid) {
-            Vector2 input = referee.AdjudicateInput(clientId, noid);
-            controller.Move(input);
-            MoveControllerSyncRpc(input, noid);
-        }
-    }
-
-    [Rpc(SendTo.ClientsAndHost)]
-    private void MoveControllerSyncRpc(Vector2 moveInput, ulong noid) {
-        if (NetworkObjectId == noid) {
+            // controller.Move(referee.AdjudicateInput(clientId, noid));
             controller.Move(moveInput);
         }
+        // MoveControllerRpc(input, NetworkObjectId);
     }
+
+    // [Rpc(SendTo.NotMe)]
+    // public void MoveControllerRpc(Vector2 moveInput, ulong noid) {
+    //     if (NetworkObjectId == noid) {
+    //         controller.Move(moveInput);
+    //     }
+    // }
+
+    // [Rpc(SendTo.ClientsAndHost)]
+    // private void MoveControllerSyncRpc(Vector2 moveInput, ulong noid) {
+    //     if (NetworkObjectId == noid) {
+    //         controller.Move(moveInput);
+    //     }
+    // }
 
     #endregion
 
@@ -128,12 +135,18 @@ public class NetworkPlayer : NetworkBehaviour
 
     private void Dash() {
         if (IsClient) {
-            DashRpc(NetworkObjectId);
+            DashRpc();
         }
     }
 
-    [Rpc(SendTo.Server)]
-    public void DashRpc(ulong noid) {
+    [Rpc(SendTo.Owner)]
+    public void DashRpc() {
+        controller.Dash();
+        DashSyncRpc(NetworkObjectId);
+    }
+
+    [Rpc(SendTo.NotMe)]
+    private void DashSyncRpc(ulong noid) {
         if (NetworkObjectId == noid) {
             controller.Dash();
         }
@@ -149,12 +162,18 @@ public class NetworkPlayer : NetworkBehaviour
 
     private void Swing() {
         if (IsClient) {
-            SwingRpc(NetworkObjectId);
+            SwingRpc();
         }
     }
 
-    [Rpc(SendTo.Server)]
-    public void SwingRpc(ulong noid) {
+    [Rpc(SendTo.Owner)]
+    public void SwingRpc() {
+        controller.Swing();
+        SwingSyncRpc(NetworkObjectId);
+    }
+
+    [Rpc(SendTo.NotMe)]
+    private void SwingSyncRpc(ulong noid) {
         if (NetworkObjectId == noid) {
             controller.Swing();
         }
@@ -167,22 +186,19 @@ public class NetworkPlayer : NetworkBehaviour
     private void SetInitialPosition() {
         if (OwnerClientId == 1) {
             controller.SetYRotation(180f);
-            Debug.Log("rotate client 1");
         }
-        if (IsServer) {
-            SetPositionRpc(NetworkObjectId, courtInfo.GetSideStartPosition(OwnerClientId));
-        }
-    }
-
-    [Rpc(SendTo.Server)]
-    public void SetPositionRpc(ulong noid, Vector3 position) {
-        if (NetworkObjectId == noid) {
-            controller.SetPosition(position);
-            SyncPositionRpc(noid, transform.position);
+        if (IsOwner) {
+            SetPositionRpc(courtInfo.GetSideStartPosition(OwnerClientId));
         }
     }
 
-    [Rpc(SendTo.ClientsAndHost)]
+    [Rpc(SendTo.Owner)]
+    public void SetPositionRpc(Vector3 position) {
+        controller.SetPosition(position);
+        SyncPositionRpc(NetworkObjectId, transform.position);
+    }
+
+    [Rpc(SendTo.NotMe)]
     private void SyncPositionRpc(ulong noid, Vector3 position) {
         if (NetworkObjectId == noid) {
             controller.SetPosition(position);

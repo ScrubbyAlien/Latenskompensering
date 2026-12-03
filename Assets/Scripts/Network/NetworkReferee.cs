@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using NaughtyAttributes;
 using Unity.Netcode;
 using UnityEngine;
@@ -47,6 +48,8 @@ public class NetworkReferee : NetworkBehaviour
         allPlayersConnected = new (() => playerA && playerB);
         untilBallDies = new (() => ballDied);
         untilBallDespawns = new (() => !ballInPlay);
+
+        clientInputs = new();
     }
 
     public override void OnNetworkSpawn() {
@@ -54,8 +57,9 @@ public class NetworkReferee : NetworkBehaviour
         playerARef.OnValueChanged += UpdatePlayerA;
         playerBRef.OnValueChanged += UpdatePlayerB;
 
+        GetExistingClientInputsRpc();
+
         if (IsServer) {
-            clientInputs = new();
             Debug.Log("start coroutine");
             StartCoroutine(GameLoop());
         }
@@ -119,7 +123,7 @@ public class NetworkReferee : NetworkBehaviour
 
     private void ResetPlayer(NetworkPlayer player) {
         if (IsServer && player) {
-            player.SetPositionRpc(player.NetworkObjectId, courtInfo.GetSideStartPosition(player.OwnerClientId));
+            player.SetPositionRpc(courtInfo.GetSideStartPosition(player.OwnerClientId));
         }
     }
 
@@ -130,24 +134,37 @@ public class NetworkReferee : NetworkBehaviour
         return player;
     }
 
+    #region Client Input
+
     [Rpc(SendTo.Server)]
+    private void GetExistingClientInputsRpc() {
+        foreach ((ulong clientId, ulong noid) in clientInputs.Keys.ToArray()) {
+            RegisterClientInputRpc(clientId, noid);
+        }
+    }
+
+    [Rpc(SendTo.Everyone)]
     public void RegisterClientInputRpc(ulong clientId, ulong noid) {
-        // Debug.Log($"{clientId} {noid}");
-        clientInputs.Add((clientId, noid), Vector2.zero);
+        clientInputs.TryAdd((clientId, noid), Vector2.zero);
     }
 
     public Vector2 GetClientInput(ulong clientId, ulong noid) {
-        if (!IsServer) return Vector2.zero;
-        return clientInputs[(clientId, noid)];
+        if (clientInputs.ContainsKey((clientId, noid))) {
+            return clientInputs[(clientId, noid)];
+        }
+        else {
+            Debug.Log($"key: {(clientId, noid)} doesn't exist in dict");
+            return Vector2.zero;
+        }
     }
 
-    [Rpc(SendTo.Server)]
+    [Rpc(SendTo.Everyone)]
     public void UpdateClientInputRpc(ulong clientId, ulong noid, Vector2 input) {
+        if (!clientInputs.ContainsKey((clientId, noid))) clientInputs.Add((clientId, noid), input);
         clientInputs[(clientId, noid)] = input;
     }
 
     public Vector2 AdjudicateInput(ulong clientId, ulong noid) {
-        if (!IsServer) return Vector2.zero;
         Vector2 client1Input = GetClientInput(1, noid);
         Vector2 client2Input = Vector2.zero;
         if (clientInputs.Count == 4) client2Input = GetClientInput(2, noid);
@@ -156,6 +173,8 @@ public class NetworkReferee : NetworkBehaviour
         if (client2Input != Vector2.zero) input = client2Input;
         return input;
     }
+
+    #endregion
 
     #region Register Clients
 
