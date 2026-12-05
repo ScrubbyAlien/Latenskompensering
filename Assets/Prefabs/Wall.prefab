@@ -10,7 +10,7 @@ GameObject:
   m_Component:
   - component: {fileID: 5557934245783313792}
   - component: {fileID: 5467384878712718158}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: SideSouth
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -63,7 +63,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1126307429883482176}
   - component: {fileID: 3359968895118284780}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: SideNorth
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -116,7 +116,7 @@ GameObject:
   m_Component:
   - component: {fileID: 8352311503695582819}
   - component: {fileID: 2753110634414915713}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Net
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -169,7 +169,7 @@ GameObject:
   m_Component:
   - component: {fileID: 2858101322810489534}
   - component: {fileID: 6864825289027100888}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: SideEast
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -221,7 +221,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 5071189439355200788}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Wall
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -258,7 +258,7 @@ GameObject:
   m_Component:
   - component: {fileID: 447130552040616992}
   - component: {fileID: 2107469407565263254}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: SideWest
   m_TagString: Untagged
   m_Icon: {fileID: 0}

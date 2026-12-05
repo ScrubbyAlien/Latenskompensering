@@ -67,7 +67,6 @@ public class NetworkBall : NetworkBehaviour
             if (IsServer) transform.position = servingPlayer.controller.ServePosition();
         }
     }
-    
 
     private void OnTriggerEnter(Collider other) {
         if (dead) return;
@@ -91,7 +90,7 @@ public class NetworkBall : NetworkBehaviour
         beingServed = true;
         servingPlayer = (NetworkPlayer)player;
         if (IsServer) {
-            servingPlayer.controller.GetServe();
+            // servingPlayer.controller.GetServe();
             body.isKinematic = true;
         }
     }

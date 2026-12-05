@@ -3,12 +3,10 @@ using System.Collections.Generic;
 using System.Reflection;
 using Unity.Netcode;
 using Unity.Netcode.Components;
-using TransformState = Unity.Netcode.Components.AnticipatedNetworkTransform.TransformState;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using XInputDotNetPure;
 
-[RequireComponent(typeof(Controller))]
 public class NetworkPlayer : NetworkBehaviour
 {
     [SerializeField]
@@ -19,17 +17,20 @@ public class NetworkPlayer : NetworkBehaviour
     // https://discussions.unity.com/t/how-to-use-input-system-together-with-netcode-for-gameobjects/260546
     [SerializeField]
     private PlayerInput playerInput;
-    [HideInInspector]
-    public Controller controller;
+    [SerializeField]
+    public NetworkController controller;
 
     private InputAction move;
     private InputAction dash;
     private InputAction swing;
 
-    private XInputGamePadManager gamePadManager;
+    [SerializeField]
+    private InputManager inputManager;
 
     private void Awake() {
-        controller = GetComponent<Controller>();
+        controller = GetComponent<NetworkController>();
+        inputManager.enabled = false;
+        playerInput.enabled = false;
     }
 
     private void Start() {
@@ -38,29 +39,11 @@ public class NetworkPlayer : NetworkBehaviour
         }
     }
 
-    private void Update() {
-        if (IsOwner && OwnerClientId == 1) {
-            // convert gamepad data
-            // https://github.com/speps/XInputDotNet 
-            gamePadManager.UpdateState();
-        }
-    }
-
     private void FixedUpdate() {
-        if (IsServer) {
-            controller.SetYPosition(1);
-        }
-
-        if (IsOwner) {
-            Vector2 input = Vector2.zero;
-            if (OwnerClientId == 1 && gamePadManager != null) {
-                input = gamePadManager.leftStickInput;
-                input *= -1; // adjust for rotation of camera
-            }
-            else if (OwnerClientId == 2) {
-                input = move.ReadValue<Vector2>();
-            }
-            Move(input);
+        // only process inputs on localobjects with enabled input managers
+        if (inputManager.enabled) {
+            InputList inputs = inputManager.GetInput();
+            controller.HandleInput(inputs);
         }
     }
 
@@ -69,9 +52,12 @@ public class NetworkPlayer : NetworkBehaviour
         GetComponent<MeshRenderer>().sharedMaterial = courtInfo.GetSideColor(OwnerClientId - 1);
         controller.SetASide(OwnerClientId == 1);
 
-        if (IsServer) {
+        inputManager.Clear();
+
+        if (IsOwner) {
             SetInitialPosition();
         }
+
         else {
             controller.enabled = false;
         }
@@ -83,20 +69,14 @@ public class NetworkPlayer : NetworkBehaviour
             Camera.main.gameObject.SetActive(false);
             playerCamera.gameObject.SetActive(true);
 
+            inputManager.enabled = true;
             if (OwnerClientId == 1) {
-                gamePadManager = new (0);
-                // gamePadManager.OnAPressed += DashRpc;
-                gamePadManager.OnXPressed += SwingCallback;
+                inputManager.InitializeControlScheme(InputManager.ControlScheme.Gamepad, g: new(0));
             }
             if (OwnerClientId == 2) {
                 playerInput.enabled = true;
                 playerInput.SwitchCurrentControlScheme(Keyboard.current, Mouse.current);
-                move = playerInput.actions.FindAction("Move");
-                dash = playerInput.actions.FindAction("Dash");
-                swing = playerInput.actions.FindAction("Swing");
-
-                // dash.performed += DashCallback;
-                swing.performed += SwingCallback;
+                inputManager.InitializeControlScheme(InputManager.ControlScheme.KeyboardMouse, playerInput);
             }
         }
     }
@@ -108,39 +88,36 @@ public class NetworkPlayer : NetworkBehaviour
         }
     }
 
-    private void Move(Vector2 moveInput) {
-        if (IsOwner) {
-            MoveRpc(moveInput);
+    private void Move(InputList inputs) {
+        Vector3 direction = InputManager.ConvertInputToNormalizedDirection(inputs);
+        controller.Move(direction);
+    }
+
+    [Rpc(SendTo.Server)]
+    private void MoveRpc(InputList inputs) {
+        Move(inputs);
+    }
+
+    private void Swing(InputList inputs) {
+        if (InputManager.InputHasSwing(inputs)) {
+            controller.Swing();
         }
     }
 
-    [Rpc(SendTo.Server)]
-    private void MoveRpc(Vector2 moveInput) {
-        controller.Move(moveInput);
-    }
-
-    private void SwingCallback(InputAction.CallbackContext context) {
-        SwingCallback();
-    }
-
-    private void SwingCallback() {
-        SwingRpc();
-    }
-
-    [Rpc(SendTo.Server)]
-    private void SwingRpc() {
-        controller.Swing();
+    [Rpc(SendTo.NotOwner)]
+    private void SwingRpc(InputList inputs) {
+        Swing(inputs);
     }
 
     public void SetInitialPosition() {
         controller.SetYRotation(OwnerClientId == 1 ? 180f : 0f);
         Vector3 initPosition = courtInfo.GetSideStartPosition(OwnerClientId);
+        controller.SetPosition(initPosition);
         SetPositionServerRpc(initPosition);
     }
 
     [Rpc(SendTo.Server)]
     private void SetPositionServerRpc(Vector3 position) {
-        Debug.Log(position);
-        transform.position = position;
+        controller.SetPosition(position);
     }
 }
