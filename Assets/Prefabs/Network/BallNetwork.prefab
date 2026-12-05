@@ -99,7 +99,7 @@ MonoBehaviour:
   ShowTopMostFoldoutHeaderGroup: 1
   NetworkTransformExpanded: 0
   AutoOwnerAuthorityTickOffset: 1
-  PositionInterpolationType: 0
+  PositionInterpolationType: 2
   RotationInterpolationType: 0
   ScaleInterpolationType: 0
   PositionLerpSmoothing: 1
@@ -128,7 +128,7 @@ MonoBehaviour:
   UseHalfFloatPrecision: 0
   InLocalSpace: 0
   SwitchTransformSpaceWhenParented: 0
-  Interpolate: 0
+  Interpolate: 1
   SlerpPosition: 0
 --- !u!33 &1907024060923297727
 MeshFilter:
@@ -248,6 +248,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::NetworkBall
   ShowTopMostFoldoutHeaderGroup: 1
+  referee: {fileID: 0}
   maxSpeed: 15
   lingerTime: 2
   shadow: {fileID: 2493287273777954172}
@@ -256,7 +257,6 @@ MonoBehaviour:
   minSize: 0.2
   maxSize: 1.1
   lastPlayerHit: {fileID: 0}
-  anticipate: 0
 --- !u!1 &8730010291351505536
 GameObject:
   m_ObjectHideFlags: 0
