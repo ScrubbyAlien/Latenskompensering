@@ -5,9 +5,9 @@ using UnityEngine;
 public class Controller : MonoBehaviour
 {
     public event Action OnGetServe;
-    public event Action EndOfFixedUpdate;
 
     private Rigidbody body;
+    public Vector3 bodyPosition => body.position;
 
     [SerializeField]
     private float acceleration;
@@ -44,6 +44,7 @@ public class Controller : MonoBehaviour
 
     private void Awake() {
         body = GetComponent<Rigidbody>();
+        // body.linearDamping = dampening;
     }
 
     protected virtual void Update() {
@@ -79,8 +80,6 @@ public class Controller : MonoBehaviour
             Vector3 correction = backwards * (speed - max);
             body.AddForce(correction, ForceMode.VelocityChange);
         }
-
-        EndOfFixedUpdate?.Invoke();
     }
 
     public void Move(Vector2 inputMoveVector) {
@@ -123,5 +122,11 @@ public class Controller : MonoBehaviour
         Vector3 current = body.position;
         body.position = new (current.x, y, current.z);
         body.PublishTransform();
+    }
+
+    public Vector3 PredictFuturePosition(float timeStep) {
+        Vector3 dampenedVelocity = body.linearVelocity * (1 - body.linearDamping * timeStep);
+        if (moveVector != Vector2.zero) dampenedVelocity = body.linearVelocity;
+        return body.position + dampenedVelocity * timeStep;
     }
 }

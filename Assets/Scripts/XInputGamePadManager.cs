@@ -1,8 +1,12 @@
+using System;
 using UnityEngine;
 using XInputDotNetPure;
 
 public class XInputGamePadManager
 {
+    public event Action OnAPressed;
+    public event Action OnXPressed;
+
     private PlayerIndex playerIndex;
 
     public Vector2 leftStickInput { get; private set; }
@@ -17,6 +21,7 @@ public class XInputGamePadManager
         private set {
             if (value && !_aIsPressed) { // pressed but wasnt pressed last update
                 aPressedSinceLastUpdate = true;
+                OnAPressed?.Invoke();
             }
             else if (value && _aIsPressed) { // presed and was pressed last update
                 aPressedSinceLastUpdate = false;
@@ -37,6 +42,7 @@ public class XInputGamePadManager
         private set {
             if (value && !_xIsPressed) { // pressed but wasnt pressed last update
                 xPressedSinceLastUpdate = true;
+                OnXPressed?.Invoke();
             }
             else if (value && _xIsPressed) { // presed and was pressed last update
                 xPressedSinceLastUpdate = false;

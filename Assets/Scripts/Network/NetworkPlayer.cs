@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Reflection;
 using Unity.Netcode;
 using Unity.Netcode.Components;
+using TransformState = Unity.Netcode.Components.AnticipatedNetworkTransform.TransformState;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using XInputDotNetPure;
@@ -20,6 +21,8 @@ public class NetworkPlayer : NetworkBehaviour
     private PlayerInput playerInput;
     [HideInInspector]
     public Controller controller;
+    [SerializeField]
+    private AnticipatedNetworkTransform anticipatedTransform;
 
     private InputAction move;
     private InputAction dash;
@@ -29,45 +32,42 @@ public class NetworkPlayer : NetworkBehaviour
 
     private void Awake() {
         controller = GetComponent<Controller>();
-        controller.EndOfFixedUpdate += EndOfFixedUpdate;
     }
 
     private void Start() {
         if (IsOwner) {
             RegisterPlayerWithReferee();
-            // PairAllPlayersRpc((int)OwnerClientId);
         }
     }
 
     private void Update() {
+        if (IsOwner && OwnerClientId == 1) {
+            // convert gamepad data
+            // https://github.com/speps/XInputDotNet 
+            gamePadManager.UpdateState();
+        }
+    }
+
+    private void FixedUpdate() {
         controller.SetYPosition(1);
 
         if (IsOwner) {
             Vector2 input = Vector2.zero;
-            if (OwnerClientId == 1) {
-                input = move.ReadValue<Vector2>();
+            if (OwnerClientId == 1 && gamePadManager != null) {
+                input = gamePadManager.leftStickInput;
                 input *= -1; // adjust for rotation of camera
             }
-            else if (OwnerClientId == 2 && gamePadManager != null) {
-                // convert gamepad data
-                // https://github.com/speps/XInputDotNet 
-                gamePadManager.UpdateState();
-                input = gamePadManager.leftStickInput;
-                if (gamePadManager.aPressedSinceLastUpdate) {
-                    Dash();
-                }
-                if (gamePadManager.xPressedSinceLastUpdate) {
-                    Swing();
-                }
+            else if (OwnerClientId == 2) {
+                input = move.ReadValue<Vector2>();
             }
             Move(input);
         }
-    }
 
-    private void EndOfFixedUpdate() {
-        if (IsOwner) {
-            SyncPositionRpc(NetworkObjectId, transform.position);
-        }
+        TransformState prev = anticipatedTransform.PreviousAnticipatedState;
+        if (IsOwner || IsServer) AnticipatePosition(controller.bodyPosition);
+        TransformState authority = anticipatedTransform.AuthoritativeState;
+        if (IsClient) anticipatedTransform.Smooth(authority, prev, 0.2f);
+        if (IsServer) anticipatedTransform.Smooth(prev, authority, 0.2f);
     }
 
     public override void OnNetworkSpawn() {
@@ -75,7 +75,9 @@ public class NetworkPlayer : NetworkBehaviour
         GetComponent<MeshRenderer>().sharedMaterial = courtInfo.GetSideColor(OwnerClientId - 1);
         controller.SetASide(OwnerClientId == 1);
 
-        SetInitialPosition();
+        if (IsOwner || IsServer) {
+            SetInitialPosition();
+        }
 
         if (IsOwner) {
             playerCamera.transform.parent = null;
@@ -85,30 +87,22 @@ public class NetworkPlayer : NetworkBehaviour
             playerCamera.gameObject.SetActive(true);
 
             if (OwnerClientId == 1) {
+                gamePadManager = new (0);
+                // gamePadManager.OnAPressed += DashRpc;
+                gamePadManager.OnXPressed += SwingCallback;
+            }
+            if (OwnerClientId == 2) {
                 playerInput.enabled = true;
                 playerInput.SwitchCurrentControlScheme(Keyboard.current, Mouse.current);
                 move = playerInput.actions.FindAction("Move");
                 dash = playerInput.actions.FindAction("Dash");
                 swing = playerInput.actions.FindAction("Swing");
 
-                dash.performed += DashCallHandle;
-                swing.performed += SwingCallHandle;
-            }
-            else if (OwnerClientId == 2) {
-                gamePadManager = new (0);
+                // dash.performed += DashCallback;
+                swing.performed += SwingCallback;
             }
         }
-
-        // if (IsClient) {
-        //     NetworkReferee.instance.RegisterClientInputRpc(NetworkManager.LocalClientId, NetworkObjectId);
-        // }
     }
-
-    // [Rpc(SendTo.ClientsAndHost)]
-    // private void PairAllPlayersRpc(int numPlayers) {
-    //     PlayerInput.GetPlayerByIndex(0).SwitchCurrentControlScheme(Keyboard.current, Mouse.current);
-    //     // if (numPlayers > 1) PlayerInput.GetPlayerByIndex(1).SwitchCurrentControlScheme(Gamepad.current);
-    // }
 
     private void RegisterPlayerWithReferee() {
         if (NetworkReferee.instance && IsSpawned) {
@@ -117,111 +111,61 @@ public class NetworkPlayer : NetworkBehaviour
         }
     }
 
-    #region Move
-
-    private void Move(Vector2 moveInput /*, ulong clientId, ulong noid*/) {
-        controller.Move(moveInput);
-        // NetworkReferee referee = NetworkReferee.instance;
-        // referee.UpdateClientInputRpc(clientId, noid, moveInput);
-        // Vector2 input = referee.AdjudicateInput(clientId, noid);
-
-        // if (NetworkObjectId == noid) {
-        //     // controller.Move(referee.AdjudicateInput(clientId, noid));
-        // }
-        // // MoveControllerRpc(input, NetworkObjectId);
+    private void Move(Vector2 moveInput) {
+        if (IsOwner) {
+            MoveController(moveInput);
+            MoveRpc(moveInput);
+        }
     }
 
-    // [Rpc(SendTo.NotMe)]
-    // public void MoveControllerRpc(Vector2 moveInput, ulong noid) {
-    //     if (NetworkObjectId == noid) {
-    //         controller.Move(moveInput);
-    //     }
-    // }
-
-    // [Rpc(SendTo.ClientsAndHost)]
-    // private void MoveControllerSyncRpc(Vector2 moveInput, ulong noid) {
-    //     if (NetworkObjectId == noid) {
-    //         controller.Move(moveInput);
-    //     }
-    // }
-
-    #endregion
-
-    #region Dash
-
-    private void DashCallHandle(InputAction.CallbackContext context) {
-        Dash();
+    [Rpc(SendTo.NotMe)]
+    private void MoveRpc(Vector2 moveInput) {
+        MoveController(moveInput);
     }
 
-    private void Dash() {
-        DashRpc();
-        // if (IsClient) {
-        // }
+    private void MoveController(Vector2 input) {
+        controller.Move(input);
     }
 
-    [Rpc(SendTo.Owner)]
-    public void DashRpc() {
-        controller.Dash();
-        // DashSyncRpc(NetworkObjectId);
+    private void SwingCallback(InputAction.CallbackContext context) {
+        SwingCallback();
     }
 
-    // [Rpc(SendTo.NotMe)]
-    // private void DashSyncRpc(ulong noid) {
-    //     if (NetworkObjectId == noid) {
-    //         controller.Dash();
-    //     }
-    // }
+    private void SwingCallback() {
+        if (IsOwner) {
+            Swing();
+            SwingRpc();
+        }
+    }
 
-    #endregion
-
-    #region Swing
-
-    private void SwingCallHandle(InputAction.CallbackContext context) {
+    [Rpc(SendTo.NotMe)]
+    private void SwingRpc() {
         Swing();
     }
 
     private void Swing() {
-        SwingRpc();
-    }
-
-    [Rpc(SendTo.Owner)]
-    public void SwingRpc() {
         controller.Swing();
-        SwingSyncRpc(NetworkObjectId);
+    }
+
+    public void SetInitialPosition() {
+        controller.SetYRotation(OwnerClientId == 1 ? 180f : 0f);
+        Vector3 initPosition = courtInfo.GetSideStartPosition(OwnerClientId);
+        AnticipatePosition(initPosition);
+    }
+
+    public void AnticipatePosition(Vector3 position) {
+        SetPosition(position);
+        if (!IsServer) {
+            SetPositionServerRpc(position);
+        }
     }
 
     [Rpc(SendTo.NotMe)]
-    private void SwingSyncRpc(ulong noid) {
-        if (NetworkObjectId == noid) {
-            controller.Swing();
-        }
+    private void SetPositionServerRpc(Vector3 position) {
+        SetPosition(position);
     }
 
-    #endregion
-
-    #region Position
-
-    private void SetInitialPosition() {
-        if (OwnerClientId == 1) {
-            controller.SetYRotation(180f);
-        }
-        if (IsOwner) {
-            SetPositionRpc(courtInfo.GetSideStartPosition(OwnerClientId));
-        }
+    private void SetPosition(Vector3 position) {
+        anticipatedTransform.AnticipateMove(position);
     }
-
-    [Rpc(SendTo.Owner)]
-    public void SetPositionRpc(Vector3 position) {
-        controller.SetPosition(position);
-        SyncPositionRpc(NetworkObjectId, transform.position);
-    }
-
-    [Rpc(SendTo.NotMe)]
-    private void SyncPositionRpc(ulong noid, Vector3 position) {
-        if (NetworkObjectId == noid) {
-            controller.SetPosition(position);
-        }
-    }
-
-    #endregion
 }

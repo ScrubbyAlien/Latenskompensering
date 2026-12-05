@@ -15,7 +15,6 @@ public class NetworkReferee : NetworkBehaviour
 
     private NetworkVariable<NetworkBehaviourReference> playerARef, playerBRef;
 
-    // private NetworkVariable<ulong> playerAClientId, playerBClientId;
     private NetworkPlayer playerA, playerB;
     private ulong playerAnoid => playerA.NetworkObjectId;
     private ulong playerBnoid => playerB.NetworkObjectId;
@@ -38,8 +37,6 @@ public class NetworkReferee : NetworkBehaviour
     private WaitUntil untilBallDies;
     private WaitUntil untilBallDespawns;
 
-    private Dictionary<(ulong client, ulong noid), Vector2> clientInputs;
-
     private void Awake() {
         instance = this;
 
@@ -50,8 +47,6 @@ public class NetworkReferee : NetworkBehaviour
         untilBallDies = new (() => ballDied);
         untilBallDespawns = new (() => !ballInPlay);
 
-        clientInputs = new();
-
         scoreA = new(0);
         scoreB = new(0);
     }
@@ -60,8 +55,6 @@ public class NetworkReferee : NetworkBehaviour
         nm = NetworkManager.Singleton;
         playerARef.OnValueChanged += UpdatePlayerA;
         playerBRef.OnValueChanged += UpdatePlayerB;
-
-        GetExistingClientInputsRpc();
 
         if (IsServer) {
             Debug.Log("start coroutine");
@@ -130,7 +123,7 @@ public class NetworkReferee : NetworkBehaviour
 
     private void ResetPlayer(NetworkPlayer player) {
         if (IsServer && player) {
-            player.SetPositionRpc(courtInfo.GetSideStartPosition(player.OwnerClientId));
+            player.SetInitialPosition();
         }
     }
 
@@ -140,48 +133,6 @@ public class NetworkReferee : NetworkBehaviour
         if (playerB && clientId == playerB.OwnerClientId) player = playerB;
         return player;
     }
-
-    #region Client Input
-
-    [Rpc(SendTo.Server)]
-    private void GetExistingClientInputsRpc() {
-        foreach ((ulong clientId, ulong noid) in clientInputs.Keys.ToArray()) {
-            RegisterClientInputRpc(clientId, noid);
-        }
-    }
-
-    [Rpc(SendTo.Everyone)]
-    public void RegisterClientInputRpc(ulong clientId, ulong noid) {
-        clientInputs.TryAdd((clientId, noid), Vector2.zero);
-    }
-
-    public Vector2 GetClientInput(ulong clientId, ulong noid) {
-        if (clientInputs.ContainsKey((clientId, noid))) {
-            return clientInputs[(clientId, noid)];
-        }
-        else {
-            Debug.Log($"key: {(clientId, noid)} doesn't exist in dict");
-            return Vector2.zero;
-        }
-    }
-
-    [Rpc(SendTo.Everyone)]
-    public void UpdateClientInputRpc(ulong clientId, ulong noid, Vector2 input) {
-        if (!clientInputs.ContainsKey((clientId, noid))) clientInputs.Add((clientId, noid), input);
-        clientInputs[(clientId, noid)] = input;
-    }
-
-    public Vector2 AdjudicateInput(ulong clientId, ulong noid) {
-        Vector2 client1Input = GetClientInput(1, noid);
-        Vector2 client2Input = Vector2.zero;
-        if (clientInputs.Count == 4) client2Input = GetClientInput(2, noid);
-        Vector2 input = Vector2.zero;
-        if (client1Input != Vector2.zero) input = client1Input;
-        if (client2Input != Vector2.zero) input = client2Input;
-        return input;
-    }
-
-    #endregion
 
     #region Register Clients
 

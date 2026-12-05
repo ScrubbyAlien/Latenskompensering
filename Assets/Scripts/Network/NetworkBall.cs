@@ -81,9 +81,9 @@ public class NetworkBall : NetworkBehaviour
             }
             else if (IsServer) transform.position = servingPlayer.controller.ServePosition();
         }
-        else {
+        else if (!dead) {
             if (anticipate) {
-                if (true) {
+                if (!IsServer) {
                     Vector3 lastVelocity = anticipatedVelocity.PreviousAnticipatedValue;
                     anticipatedVelocity.Anticipate(lastVelocity + Physics.gravity * Time.fixedDeltaTime);
                     Vector3 anticipatedPosition = body.position + anticipatedVelocity.Value * Time.fixedDeltaTime;
@@ -113,7 +113,7 @@ public class NetworkBall : NetworkBehaviour
                 anticipatedTransform.AnticipateMove(servingPlayer.controller.ServePosition());
             }
         }
-        else {
+        else if (!dead) {
             float timeDifference = (float)lastRoundTripTime;
             Vector3 reanticipatedState = previousState.Position + previousVelocityState * timeDifference;
             anticipatedTransform.AnticipateMove(reanticipatedState);
@@ -124,19 +124,19 @@ public class NetworkBall : NetworkBehaviour
     }
 
     private void OnTriggerEnter(Collider other) {
-        if (!IsServer || dead) return;
+        if (dead) return;
         if (other.tag == "OutOfBounds") {
             transform.position += new Vector3(0, other.transform.position.y + transform.localScale.y, 0);
             Die();
             // score point for opponent to lastPlayerHit
-            BallDied?.Invoke(lastPlayerHit, false);
+            if (IsServer) BallDied?.Invoke(lastPlayerHit, false);
         }
         if (other.tag == "Court") {
             transform.position += new Vector3(0, other.transform.position.y + transform.localScale.y, 0);
             Die();
             // score point for lastPlayerHit
             bool ownCourt = !((transform.position.z > 0) ^ lastPlayerHit.controller.playerA);
-            BallDied?.Invoke(lastPlayerHit, !ownCourt);
+            if (IsServer) BallDied?.Invoke(lastPlayerHit, !ownCourt);
         }
     }
 
@@ -184,7 +184,6 @@ public class NetworkBall : NetworkBehaviour
             SetVelocity(velocity);
         }
         else {
-            Debug.Log("anticipate velocity");
             anticipatedVelocity.Anticipate(velocity);
         }
     }
