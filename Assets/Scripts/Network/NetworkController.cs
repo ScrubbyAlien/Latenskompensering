@@ -33,6 +33,11 @@ public class NetworkController : NetworkBehaviour
     private Vector3 boxHalfExtents => boxCollider.bounds.extents / 2;
     private LayerMask wallLayer => LayerMask.GetMask("Wall");
 
+    public override void OnNetworkSpawn() {
+        SetASide(OwnerClientId == 1);
+        SetYRotation(OwnerClientId == 1 ? 180f : 0f);
+    }
+
     // received every fixed update on owner object
     public void HandleInput(InputList inputs) {
         ExecuteInput(inputs);
@@ -61,7 +66,13 @@ public class NetworkController : NetworkBehaviour
     }
 
     public void Swing() {
+        if (IsPlayingSwingAnimation()) return;
         animator?.SetTrigger("swing");
+    }
+
+    private bool IsPlayingSwingAnimation() {
+        AnimatorStateInfo currentState = animator.GetCurrentAnimatorStateInfo(0);
+        return currentState.IsName("swing") && currentState.normalizedTime < 1f;
     }
 
     public override void OnReanticipate(double lastRoundTripTime) {
@@ -111,6 +122,6 @@ public class NetworkController : NetworkBehaviour
     }
 
     public void SetYRotation(float y) {
-        transform.eulerAngles = new (0, y, 0);
+        aNetTransform.AnticipateRotate(Quaternion.Euler(0, y, 0));
     }
 }

@@ -50,17 +50,10 @@ public class NetworkPlayer : NetworkBehaviour
     public override void OnNetworkSpawn() {
         playerCamera.gameObject.SetActive(false);
         GetComponent<MeshRenderer>().sharedMaterial = courtInfo.GetSideColor(OwnerClientId - 1);
-        controller.SetASide(OwnerClientId == 1);
+        Vector3 initPosition = courtInfo.GetSideStartPosition(OwnerClientId);
+        controller.SetPosition(initPosition);
 
         inputManager.Clear();
-
-        if (IsOwner) {
-            SetInitialPosition();
-        }
-
-        else {
-            controller.enabled = false;
-        }
 
         if (IsOwner) {
             playerCamera.transform.parent = null;
@@ -86,34 +79,6 @@ public class NetworkPlayer : NetworkBehaviour
             if (OwnerClientId == 1) NetworkReferee.instance.RegisterPlayerARpc(this);
             if (OwnerClientId == 2) NetworkReferee.instance.RegisterPlayerBRpc(this);
         }
-    }
-
-    private void Move(InputList inputs) {
-        Vector3 direction = InputManager.ConvertInputToNormalizedDirection(inputs);
-        controller.Move(direction);
-    }
-
-    [Rpc(SendTo.Server)]
-    private void MoveRpc(InputList inputs) {
-        Move(inputs);
-    }
-
-    private void Swing(InputList inputs) {
-        if (InputManager.InputHasSwing(inputs)) {
-            controller.Swing();
-        }
-    }
-
-    [Rpc(SendTo.NotOwner)]
-    private void SwingRpc(InputList inputs) {
-        Swing(inputs);
-    }
-
-    public void SetInitialPosition() {
-        controller.SetYRotation(OwnerClientId == 1 ? 180f : 0f);
-        Vector3 initPosition = courtInfo.GetSideStartPosition(OwnerClientId);
-        controller.SetPosition(initPosition);
-        SetPositionServerRpc(initPosition);
     }
 
     [Rpc(SendTo.Server)]

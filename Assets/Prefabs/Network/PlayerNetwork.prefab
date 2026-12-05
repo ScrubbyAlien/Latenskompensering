@@ -402,7 +402,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::NetworkController
   ShowTopMostFoldoutHeaderGroup: 1
   aNetTransform: {fileID: 9154054928092407263}
-  maxSpeed: 7
+  maxSpeed: 9
   smoothTime: 0.5
   smoothDistance: 1
   animator: {fileID: 5358969254007768558}

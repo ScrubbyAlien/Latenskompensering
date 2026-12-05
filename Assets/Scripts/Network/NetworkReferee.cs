@@ -123,7 +123,7 @@ public class NetworkReferee : NetworkBehaviour
 
     private void ResetPlayer(NetworkPlayer player) {
         if (IsServer && player) {
-            player.SetInitialPosition();
+            player.controller.SetPosition(courtInfo.GetSideStartPosition(player.OwnerClientId));
         }
     }
 

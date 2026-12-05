@@ -128,11 +128,11 @@ public class InputManager : MonoBehaviour
             case ControlScheme.Gamepad:
                 switch (input) {
                     // invert beacuse of camera
-                    case InputList.Forward: return gamepadInput.leftStickInput.y < 0;
-                    case InputList.Right: return gamepadInput.leftStickInput.x < 0;
-                    case InputList.Backward: return gamepadInput.leftStickInput.y > 0;
-                    case InputList.Left: return gamepadInput.leftStickInput.x > 0;
-                    case InputList.Swing: return gamepadInput.xIsPressed;
+                    case InputList.Forward: return gamepadInput.leftStickInput.y < 0 || gamepadInput.dPadDown;
+                    case InputList.Right: return gamepadInput.leftStickInput.x < 0 || gamepadInput.dPadLeft;
+                    case InputList.Backward: return gamepadInput.leftStickInput.y > 0 || gamepadInput.dPadUp;
+                    case InputList.Left: return gamepadInput.leftStickInput.x > 0 || gamepadInput.dPadRight;
+                    case InputList.Swing: return gamepadInput.faceButtonX;
                     default: return false;
                 }
             case ControlScheme.KeyboardMouse:
