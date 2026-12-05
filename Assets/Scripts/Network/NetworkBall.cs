@@ -8,7 +8,7 @@ public class NetworkBall : NetworkBehaviour
 {
     public event Action<NetworkPlayer, bool> BallDied;
     private Rigidbody body;
-    private NetworkReferee referee;
+    public NetworkReferee referee;
 
     [SerializeField]
     private float maxSpeed;
@@ -102,6 +102,11 @@ public class NetworkBall : NetworkBehaviour
         if (IsServer) {
             body.isKinematic = false;
         }
+    }
+
+    [Rpc(SendTo.Everyone)]
+    public void SetRefereeRpc(NetworkBehaviourReference refereeRef) {
+        refereeRef.TryGet(out referee);
     }
 
     public void LaunchToPosition(Vector3 destination, Vector3 netIntersection, float height) {

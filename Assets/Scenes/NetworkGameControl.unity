@@ -391,18 +391,6 @@ PrefabInstance:
     m_TransformParent: {fileID: 0}
     m_Modifications:
     - target: {fileID: 5071189439355200788, guid: 02cbae92d437fdd46982c48930ec7683, type: 3}
-      propertyPath: m_LocalScale.x
-      value: 2
-      objectReference: {fileID: 0}
-    - target: {fileID: 5071189439355200788, guid: 02cbae92d437fdd46982c48930ec7683, type: 3}
-      propertyPath: m_LocalScale.y
-      value: 2
-      objectReference: {fileID: 0}
-    - target: {fileID: 5071189439355200788, guid: 02cbae92d437fdd46982c48930ec7683, type: 3}
-      propertyPath: m_LocalScale.z
-      value: 2
-      objectReference: {fileID: 0}
-    - target: {fileID: 5071189439355200788, guid: 02cbae92d437fdd46982c48930ec7683, type: 3}
       propertyPath: m_LocalPosition.x
       value: 0
       objectReference: {fileID: 0}
@@ -829,9 +817,9 @@ SceneRoots:
   m_Roots:
   - {fileID: 1623694418}
   - {fileID: 1129607357}
-  - {fileID: 7663708254697980760}
   - {fileID: 543309129}
   - {fileID: 1492587582}
+  - {fileID: 7663708254697980760}
   - {fileID: 5356834957468680017}
   - {fileID: 825033460931735443}
   - {fileID: 875361874}

@@ -50,18 +50,18 @@ public class NetworkController : NetworkBehaviour
         if (InputManager.InputHasSwing(inputs)) Swing();
     }
 
-    [Rpc(SendTo.Server)]
+    [Rpc(SendTo.NotMe)]
     private void ExecuteInputRpc(InputList inputs) {
         ExecuteInput(inputs);
     }
 
     public void Move(Vector3 direction) {
         Vector3 newPosition = transform.position + direction * (maxSpeed * Time.fixedDeltaTime);
-        if (!Physics.CheckBox(newPosition + boxCenter, boxHalfExtents, Quaternion.identity, wallLayer)) {
-            aNetTransform.AnticipateMove(newPosition);
+        if (Physics.CheckBox(newPosition + boxCenter, boxHalfExtents, Quaternion.identity, wallLayer)) {
+            aNetTransform.AnticipateMove(transform.position);
         }
         else {
-            aNetTransform.AnticipateMove(transform.position);
+            aNetTransform.AnticipateMove(newPosition);
         }
     }
 
