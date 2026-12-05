@@ -31,26 +31,14 @@ public class NetworkBall : NetworkBehaviour
     public bool beingServed { get; private set; }
     public NetworkPlayer servingPlayer { get; private set; }
 
-    [SerializeField]
-    private bool anticipate;
-    private AnticipatedNetworkTransform anticipatedTransform;
-    private AnticipatedNetworkVariable<Vector3> anticipatedVelocity;
-
     private void Awake() {
         body = GetComponent<Rigidbody>();
         shadowThickness = shadow.transform.localScale.y;
-        if (anticipate) {
-            anticipatedTransform = GetComponent<AnticipatedNetworkTransform>();
-            anticipatedVelocity = new(Vector3.zero, StaleDataHandling.Reanticipate);
-        }
     }
 
     public override void OnNetworkSpawn() {
         if (IsServer) {
             shadow.gameObject.SetActive(false);
-        }
-        else {
-            body.isKinematic = true;
         }
     }
 
@@ -76,52 +64,10 @@ public class NetworkBall : NetworkBehaviour
 
     private void FixedUpdate() {
         if (beingServed) {
-            if (anticipate) {
-                anticipatedTransform.AnticipateMove(servingPlayer.controller.ServePosition());
-            }
-            else if (IsServer) transform.position = servingPlayer.controller.ServePosition();
-        }
-        else if (!dead) {
-            if (anticipate) {
-                if (!IsServer) {
-                    Vector3 lastVelocity = anticipatedVelocity.PreviousAnticipatedValue;
-                    anticipatedVelocity.Anticipate(lastVelocity + Physics.gravity * Time.fixedDeltaTime);
-                    Vector3 anticipatedPosition = body.position + anticipatedVelocity.Value * Time.fixedDeltaTime;
-                    anticipatedTransform.AnticipateMove(anticipatedPosition);
-                }
-                if (IsServer) {
-                    anticipatedVelocity.Anticipate(body.linearVelocity);
-                    anticipatedTransform.AnticipateMove(body.position);
-                    body.PublishTransform();
-                }
-            }
-            else if (IsServer) {
-                body.PublishTransform();
-            }
-            // if (anticipate) {
+            if (IsServer) transform.position = servingPlayer.controller.ServePosition();
         }
     }
-
-    // https://github.com/Unity-Technologies/com.unity.multiplayer.samples.bitesize/blob/main/Experimental/Anticipation%20Sample/Assets/Scripts/PlayerMovableObject.cs
-    public override void OnReanticipate(double lastRoundTripTime) {
-        if (!anticipate) return;
-        AnticipatedNetworkTransform.TransformState previousState = anticipatedTransform.PreviousAnticipatedState;
-        Vector3 previousVelocityState = anticipatedVelocity.PreviousAnticipatedValue;
-
-        if (beingServed) {
-            if (anticipatedTransform.ShouldReanticipate) {
-                anticipatedTransform.AnticipateMove(servingPlayer.controller.ServePosition());
-            }
-        }
-        else if (!dead) {
-            float timeDifference = (float)lastRoundTripTime;
-            Vector3 reanticipatedState = previousState.Position + previousVelocityState * timeDifference;
-            anticipatedTransform.AnticipateMove(reanticipatedState);
-        }
-
-        anticipatedTransform.Smooth(previousState, anticipatedTransform.AnticipatedState, 0.2f);
-        anticipatedVelocity.Smooth(previousVelocityState, anticipatedVelocity.Value, 0.2f, Vector3.Lerp);
-    }
+    
 
     private void OnTriggerEnter(Collider other) {
         if (dead) return;
@@ -144,8 +90,8 @@ public class NetworkBall : NetworkBehaviour
     public void EnterServeStateRpc(NetworkBehaviourReference player) {
         beingServed = true;
         servingPlayer = (NetworkPlayer)player;
-        servingPlayer.controller.GetServe();
         if (IsServer) {
+            servingPlayer.controller.GetServe();
             body.isKinematic = true;
         }
     }
@@ -182,9 +128,6 @@ public class NetworkBall : NetworkBehaviour
         Vector3 velocity = velocityVertical + velocityHorizontal;
         if (IsServer) {
             SetVelocity(velocity);
-        }
-        else {
-            anticipatedVelocity.Anticipate(velocity);
         }
     }
 

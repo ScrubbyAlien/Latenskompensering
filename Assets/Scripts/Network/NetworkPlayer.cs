@@ -21,8 +21,6 @@ public class NetworkPlayer : NetworkBehaviour
     private PlayerInput playerInput;
     [HideInInspector]
     public Controller controller;
-    [SerializeField]
-    private AnticipatedNetworkTransform anticipatedTransform;
 
     private InputAction move;
     private InputAction dash;
@@ -49,7 +47,9 @@ public class NetworkPlayer : NetworkBehaviour
     }
 
     private void FixedUpdate() {
-        controller.SetYPosition(1);
+        if (IsServer) {
+            controller.SetYPosition(1);
+        }
 
         if (IsOwner) {
             Vector2 input = Vector2.zero;
@@ -62,12 +62,6 @@ public class NetworkPlayer : NetworkBehaviour
             }
             Move(input);
         }
-
-        TransformState prev = anticipatedTransform.PreviousAnticipatedState;
-        if (IsOwner || IsServer) AnticipatePosition(controller.bodyPosition);
-        TransformState authority = anticipatedTransform.AuthoritativeState;
-        if (IsClient) anticipatedTransform.Smooth(authority, prev, 0.2f);
-        if (IsServer) anticipatedTransform.Smooth(prev, authority, 0.2f);
     }
 
     public override void OnNetworkSpawn() {
@@ -75,8 +69,11 @@ public class NetworkPlayer : NetworkBehaviour
         GetComponent<MeshRenderer>().sharedMaterial = courtInfo.GetSideColor(OwnerClientId - 1);
         controller.SetASide(OwnerClientId == 1);
 
-        if (IsOwner || IsServer) {
+        if (IsServer) {
             SetInitialPosition();
+        }
+        else {
+            controller.enabled = false;
         }
 
         if (IsOwner) {
@@ -113,18 +110,13 @@ public class NetworkPlayer : NetworkBehaviour
 
     private void Move(Vector2 moveInput) {
         if (IsOwner) {
-            MoveController(moveInput);
             MoveRpc(moveInput);
         }
     }
 
-    [Rpc(SendTo.NotMe)]
+    [Rpc(SendTo.Server)]
     private void MoveRpc(Vector2 moveInput) {
-        MoveController(moveInput);
-    }
-
-    private void MoveController(Vector2 input) {
-        controller.Move(input);
+        controller.Move(moveInput);
     }
 
     private void SwingCallback(InputAction.CallbackContext context) {
@@ -132,40 +124,23 @@ public class NetworkPlayer : NetworkBehaviour
     }
 
     private void SwingCallback() {
-        if (IsOwner) {
-            Swing();
-            SwingRpc();
-        }
+        SwingRpc();
     }
 
-    [Rpc(SendTo.NotMe)]
+    [Rpc(SendTo.Server)]
     private void SwingRpc() {
-        Swing();
-    }
-
-    private void Swing() {
         controller.Swing();
     }
 
     public void SetInitialPosition() {
         controller.SetYRotation(OwnerClientId == 1 ? 180f : 0f);
         Vector3 initPosition = courtInfo.GetSideStartPosition(OwnerClientId);
-        AnticipatePosition(initPosition);
+        SetPositionServerRpc(initPosition);
     }
 
-    public void AnticipatePosition(Vector3 position) {
-        SetPosition(position);
-        if (!IsServer) {
-            SetPositionServerRpc(position);
-        }
-    }
-
-    [Rpc(SendTo.NotMe)]
+    [Rpc(SendTo.Server)]
     private void SetPositionServerRpc(Vector3 position) {
-        SetPosition(position);
-    }
-
-    private void SetPosition(Vector3 position) {
-        anticipatedTransform.AnticipateMove(position);
+        Debug.Log(position);
+        transform.position = position;
     }
 }

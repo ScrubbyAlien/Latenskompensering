@@ -163,8 +163,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::NetworkRaquet
   ShowTopMostFoldoutHeaderGroup: 1
   heldByPlayer: {fileID: 0}
-  variation: 0.1
-  width: 6
+  variation: 0
+  width: 2
   courtInfo: {fileID: 11400000, guid: 81df696b1b5922640beb77b278eee600, type: 2}
 --- !u!1 &6063677019820953116
 GameObject:

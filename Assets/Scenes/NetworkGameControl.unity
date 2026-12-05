@@ -774,6 +774,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: NetworkManager
       objectReference: {fileID: 0}
+    - target: {fileID: 5479706562793002163, guid: af456fde9f335ce4fb25358c675932fc, type: 3}
+      propertyPath: m_PresetReference
+      value: -2
+      objectReference: {fileID: 0}
     - target: {fileID: 6780895833340728845, guid: af456fde9f335ce4fb25358c675932fc, type: 3}
       propertyPath: m_LocalPosition.x
       value: 0
