@@ -13,7 +13,6 @@ public class NetworkRaquet : NetworkBehaviour
     private void OnTriggerEnter(Collider other) {
         // if (!IsServer) return;
         if (other.TryGetComponent<NetworkBall>(out NetworkBall ball)) {
-            Debug.Log("hit");
             if (ball.dead) return;
             LaunchBall(ball);
         }

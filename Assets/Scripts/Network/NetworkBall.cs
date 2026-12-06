@@ -109,7 +109,7 @@ public class NetworkBall : NetworkBehaviour
                     float rtt = clientPing[targetClientId];
                     float bonus = rtt * additionalRadiusPerSecond / transform.localScale.x;
                     sphereCollider.radius = baseRadius + bonus;
-                    Debug.Log($"additionalRadius {bonus} based on ping {rtt:0.000}");
+                    // Debug.Log($"additionalRadius {bonus} based on ping {rtt:0.000}");
                 }
             }
 
