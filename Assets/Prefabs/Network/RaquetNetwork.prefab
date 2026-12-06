@@ -11,7 +11,7 @@ GameObject:
   - component: {fileID: 5293405522426870256}
   - component: {fileID: 2516428419604202577}
   - component: {fileID: 4865509883652076876}
-  m_Layer: 0
+  m_Layer: 7
   m_Name: Handle
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -101,7 +101,7 @@ GameObject:
   - component: {fileID: 1876609297428932638}
   - component: {fileID: 5352969876025506140}
   - component: {fileID: -3409857347496010521}
-  m_Layer: 0
+  m_Layer: 7
   m_Name: RaquetNetwork
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -177,7 +177,7 @@ GameObject:
   - component: {fileID: 7834220393740609842}
   - component: {fileID: 3265669345936332591}
   - component: {fileID: 8004204059557547974}
-  m_Layer: 0
+  m_Layer: 7
   m_Name: Neck
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -267,7 +267,7 @@ GameObject:
   - component: {fileID: 2264487877233595479}
   - component: {fileID: 6965572234754155594}
   - component: {fileID: 2476783570281838840}
-  m_Layer: 0
+  m_Layer: 7
   m_Name: Head
   m_TagString: Untagged
   m_Icon: {fileID: 0}

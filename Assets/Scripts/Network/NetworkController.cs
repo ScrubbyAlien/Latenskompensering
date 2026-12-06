@@ -15,9 +15,6 @@ public class NetworkController : NetworkBehaviour
     private float smoothTime, smoothDistance;
 
     [SerializeField]
-    private Animator animator;
-
-    [SerializeField]
     private bool isASidePlayer;
     public bool playerA => isASidePlayer;
     [SerializeField]
@@ -32,6 +29,8 @@ public class NetworkController : NetworkBehaviour
     private Vector3 boxCenter => boxCollider.center;
     private Vector3 boxHalfExtents => boxCollider.bounds.extents / 2;
     private LayerMask wallLayer => LayerMask.GetMask("Wall");
+
+    private NetworkBall heldBall;
 
     public override void OnNetworkSpawn() {
         SetASide(OwnerClientId == 1);
@@ -66,13 +65,10 @@ public class NetworkController : NetworkBehaviour
     }
 
     public void Swing() {
-        if (IsPlayingSwingAnimation()) return;
-        animator?.SetTrigger("swing");
-    }
-
-    private bool IsPlayingSwingAnimation() {
-        AnimatorStateInfo currentState = animator.GetCurrentAnimatorStateInfo(0);
-        return currentState.IsName("swing") && currentState.normalizedTime < 1f;
+        if (heldBall) {
+            Debug.Log(heldBall);
+            raquet.LaunchBall(heldBall);
+        }
     }
 
     public override void OnReanticipate(double lastRoundTripTime) {
@@ -99,6 +95,14 @@ public class NetworkController : NetworkBehaviour
                 aNetTransform.Smooth(previousState, aNetTransform.AnticipatedState, smoothTime);
             }
         }
+    }
+
+    public void GetServe(NetworkBall ball) {
+        heldBall = ball;
+    }
+
+    public void ExecuteServe() {
+        heldBall = null;
     }
 
     public Vector3 ServePosition() {

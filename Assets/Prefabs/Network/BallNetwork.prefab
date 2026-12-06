@@ -227,7 +227,7 @@ Rigidbody:
     m_Bits: 0
   m_ExcludeLayers:
     serializedVersion: 2
-    m_Bits: 0
+    m_Bits: 887
   m_ImplicitCom: 1
   m_ImplicitTensor: 1
   m_UseGravity: 1
@@ -248,7 +248,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::NetworkBall
   ShowTopMostFoldoutHeaderGroup: 1
-  referee: {fileID: 0}
+  colliderScaling: 0
+  additionalRadiusPerSecond: 1
+  sphereCollider: {fileID: 8855862359644411457}
   maxSpeed: 15
   lingerTime: 2
   shadow: {fileID: 2493287273777954172}

@@ -15,7 +15,7 @@ EditorBuildSettings:
     path: Assets/Scenes/NetworkGameControl.unity
     guid: 53607741b1625984880e791ba81042fc
   - enabled: 1
-    path: Assets/Scenes/NetworkGameDeadReckoning.unity
+    path: Assets/Scenes/NetworkGameAttributeScaling.unity
     guid: 53c5a91c14a8c1e42842d3de38c22151
   m_configObjects:
     com.unity.input.settings: {fileID: 11400000, guid: fe5c2ba06d527f14d8b24c3dd05cd30a, type: 2}
