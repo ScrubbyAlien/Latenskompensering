@@ -13,15 +13,15 @@ MonoBehaviour:
   m_Name: CourtInfo
   m_EditorClassIdentifier: Assembly-CSharp::CourtInfo
   ASide:
-    m_Center: {x: 0, y: 1, z: 5}
-    m_Extent: {x: 6, y: 0, z: 3.5}
+    m_Center: {x: 0, y: 1, z: 4}
+    m_Extent: {x: 6, y: 0, z: 3}
   BSide:
-    m_Center: {x: 0, y: 1, z: -5}
-    m_Extent: {x: 6, y: 0, z: 3.5}
+    m_Center: {x: 0, y: 1, z: -4}
+    m_Extent: {x: 6, y: 0, z: 3}
   sideColors:
   - {fileID: 2100000, guid: aa812f083de84ae40a1eb6aef1ccc151, type: 2}
   - {fileID: 2100000, guid: 3849211e04c0c6743ba495726bd47275, type: 2}
-  netHeight: 4
+  netHeight: 5
   ceilingHeight: 9
   sideACameraPosition: {x: 0, y: 33, z: 13.5}
   sideACameraRotation: {x: 70, y: 180, z: 0}

@@ -12,10 +12,18 @@ public class NetworkBall : NetworkBehaviour
     [SerializeField]
     private float additionalRadiusPerSecond = 1;
     [SerializeField]
+    private bool timeDelay;
+    [SerializeField]
+    private float timeDelayPerSecond = 1;
+    private float delayedDeathTime;
+    private bool timeDelayed;
+    private bool delayedInBounds;
+
+    [SerializeField]
     private SphereCollider sphereCollider;
     private float baseRadius;
 
-    private Dictionary<ulong, float> clientPing;
+    private Dictionary<ulong, FloatWindow> clientPing;
 
     public event Action<NetworkPlayer, bool> BallDied;
     private Rigidbody body;
@@ -49,7 +57,7 @@ public class NetworkBall : NetworkBehaviour
     [Rpc(SendTo.Server)]
     private void PongRpc(float sendTime, ulong clientId) {
         float ping = (NetworkManager.ServerTime - sendTime).TimeAsFloat;
-        clientPing[clientId] = ping;
+        clientPing[clientId].Push(ping);
     }
 
     [Rpc(SendTo.ClientsAndHost)]
@@ -61,8 +69,8 @@ public class NetworkBall : NetworkBehaviour
         body = GetComponent<Rigidbody>();
         shadowThickness = shadow.transform.localScale.y;
         clientPing = new() {
-            { 1, 0 },
-            { 2, 0 },
+            { 1, new (30) },
+            { 2, new (30) },
         };
         baseRadius = sphereCollider.radius;
     }
@@ -106,21 +114,48 @@ public class NetworkBall : NetworkBehaviour
             if (colliderScaling) {
                 if (referee.GetOpponentPlayerByClientId(lastPlayerHit.OwnerClientId, out NetworkPlayer opponent)) {
                     ulong targetClientId = opponent.OwnerClientId;
-                    float rtt = clientPing[targetClientId];
-                    float bonus = rtt * additionalRadiusPerSecond / transform.localScale.x;
+                    float averageRTT = clientPing[targetClientId].Average();
+                    float bonus = averageRTT * additionalRadiusPerSecond / transform.localScale.x;
                     sphereCollider.radius = baseRadius + bonus;
                     // Debug.Log($"additionalRadius {bonus} based on ping {rtt:0.000}");
                 }
             }
 
-            if (DeadCheck(out bool inBounds)) {
-                Die();
-                if (!inBounds) {
-                    BallDied?.Invoke(lastPlayerHit, false);
+            if (timeDelay && timeDelayed) {
+                Debug.Log("waiting");
+                if (NetworkManager.ServerTime.TimeAsFloat > delayedDeathTime) {
+                    Die();
+                    if (!delayedInBounds) {
+                        BallDied?.Invoke(lastPlayerHit, false);
+                    }
+                    else {
+                        bool ownCourt = !((transform.position.z > 0) ^ lastPlayerHit.controller.playerA);
+                        BallDied?.Invoke(lastPlayerHit, !ownCourt);
+                    }
+                }
+            }
+            else if (DeadCheck(out bool inBounds)) {
+                if (timeDelay) {
+                    if (referee.GetOpponentPlayerByClientId(lastPlayerHit.OwnerClientId, out NetworkPlayer opponent)) {
+                        float averageRTT = clientPing[opponent.OwnerClientId].Average();
+                        // delay by rtt scaled
+                        delayedDeathTime = NetworkManager.LocalTime.TimeAsFloat + averageRTT * timeDelayPerSecond;
+                        timeDelayed = true;
+                        delayedInBounds = inBounds;
+                        body.linearVelocity = Vector3.zero;
+                        body.useGravity = false;
+                        Debug.Log(delayedDeathTime);
+                    }
                 }
                 else {
-                    bool ownCourt = !((transform.position.z > 0) ^ lastPlayerHit.controller.playerA);
-                    BallDied?.Invoke(lastPlayerHit, !ownCourt);
+                    Die();
+                    if (!inBounds) {
+                        BallDied?.Invoke(lastPlayerHit, false);
+                    }
+                    else {
+                        bool ownCourt = !((transform.position.z > 0) ^ lastPlayerHit.controller.playerA);
+                        BallDied?.Invoke(lastPlayerHit, !ownCourt);
+                    }
                 }
             }
         }
@@ -143,15 +178,15 @@ public class NetworkBall : NetworkBehaviour
         return false;
     }
 
-    private void OnDrawGizmos() {
-        if (!lastPlayerHit) return;
-        if (referee.GetOpponentPlayerByClientId(lastPlayerHit.OwnerClientId, out NetworkPlayer opponent)) {
-            ulong targetClientId = opponent.OwnerClientId;
-            float rtt = clientPing[targetClientId];
-            float bonus = rtt * additionalRadiusPerSecond / transform.localScale.x;
-            Gizmos.DrawSphere(transform.position, (baseRadius + bonus) * transform.localScale.x);
-        }
-    }
+    // private void OnDrawGizmos() {
+    //     if (!lastPlayerHit) return;
+    //     if (referee.GetOpponentPlayerByClientId(lastPlayerHit.OwnerClientId, out NetworkPlayer opponent)) {
+    //         ulong targetClientId = opponent.OwnerClientId;
+    //         float rtt = clientPing[targetClientId].Average();
+    //         float bonus = rtt * additionalRadiusPerSecond / transform.localScale.x;
+    //         Gizmos.DrawSphere(transform.position, (baseRadius + bonus) * transform.localScale.x);
+    //     }
+    // }
 
     [Rpc(SendTo.Everyone)]
     public void EnterServeStateRpc(NetworkBehaviourReference player) {
@@ -183,6 +218,8 @@ public class NetworkBall : NetworkBehaviour
         if (dead) return;
         Vector3 difference = destination.XZ() - transform.position.XZ();
         Vector3 netDifference = netIntersection.XZ() - transform.position.XZ();
+
+        // height will be set to 2 in the velocity rpc
         // max ensures no 2 * time is never zero a couple lines down
         Vector2 fixedPoint = new (netDifference.magnitude, Mathf.Max(height - transform.position.y, 0.01f));
 
@@ -206,6 +243,12 @@ public class NetworkBall : NetworkBehaviour
     [Rpc(SendTo.Server)]
     public void SetVelocityRpc(Vector3 velocity) {
         if (dead) return;
+
+        if (timeDelay && timeDelayed) {
+            Debug.Log("delayed successfully");
+            timeDelayed = false;
+            body.useGravity = true;
+        }
         velocity = Vector3.ClampMagnitude(velocity, maxSpeed);
         body.linearVelocity = velocity;
     }

@@ -37,6 +37,8 @@ public class NetworkReferee : NetworkBehaviour
     private WaitUntil untilBallDies;
     private WaitUntil untilBallDespawns;
 
+    private Coroutine gameLoop;
+
     private void Awake() {
         instance = this;
 
@@ -61,7 +63,7 @@ public class NetworkReferee : NetworkBehaviour
 
         if (IsServer) {
             Debug.Log("start coroutine");
-            StartCoroutine(GameLoop());
+            gameLoop = StartCoroutine(GameLoop());
         }
     }
 
@@ -76,13 +78,9 @@ public class NetworkReferee : NetworkBehaviour
             ballInPlay.EnterServeStateRpc(startingPlayer);
             yield return untilBallDies;
             // check win condition
-            if (Mathf.Abs(scoreA.Value - scoreB.Value) >= 2 &&
-                (scoreA.Value >= winScore || scoreB.Value >= winScore)) {
-                break;
-            }
             if (scoreA.Value >= maxScore || scoreB.Value >= maxScore) break;
-
             yield return untilBallDespawns;
+            gameLoop = null;
         }
     }
 
@@ -116,6 +114,14 @@ public class NetworkReferee : NetworkBehaviour
 
         playerAServes = true;
         Debug.Log("Player A scored");
+    }
+
+    public void RestartGame() {
+        if (gameLoop != null) return;
+        scoreA.Value = 0;
+        scoreB.Value = 0;
+        ResetPlayers();
+        gameLoop = StartCoroutine(GameLoop());
     }
 
     public void ResetPlayers() {

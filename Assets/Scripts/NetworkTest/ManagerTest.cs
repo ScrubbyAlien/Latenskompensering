@@ -12,13 +12,13 @@ public class ManagerTest : MonoBehaviour
     }
 
     private void OnGUI() {
-        GUILayout.BeginArea(new Rect(10, 10, 300, 300));
+        GUILayout.BeginArea(new (10, 10, 300, 300));
         if (!networkManager.IsClient && !networkManager.IsServer) {
             StartButtons();
         }
         else if (networkManager.IsServer && referee) {
-            if (GUILayout.Button("Reset Players")) {
-                referee.ResetPlayers();
+            if (GUILayout.Button("Restart game")) {
+                referee.RestartGame();
             }
         }
 
@@ -26,7 +26,6 @@ public class ManagerTest : MonoBehaviour
     }
 
     private static void StartButtons() {
-        if (GUILayout.Button("Host")) networkManager.StartHost();
         if (GUILayout.Button("Client")) networkManager.StartClient();
         if (GUILayout.Button("Server")) networkManager.StartServer();
     }
